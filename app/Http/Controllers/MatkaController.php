@@ -215,6 +215,52 @@ class MatkaController extends Controller
             }
         }
 
-        return view('matka.page', compact('slug', 'pageData', 'markets', 'pageMarkets', 'siteSettings', 'vipPlans', 'payouts', 'activeVip', 'vipLeakTips'));
+        $aboutStats = [
+            'markets_count' => $markets->count(),
+            'results_count' => MatkaResult::count(),
+        ];
+
+        return view('matka.page', compact('slug', 'pageData', 'markets', 'pageMarkets', 'siteSettings', 'vipPlans', 'payouts', 'activeVip', 'vipLeakTips', 'aboutStats'));
+    }
+
+    public function submitContact(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|min:2|max:100',
+            'contact' => 'required|string|min:5|max:120',
+            'subject' => 'required|string|min:3|max:140',
+            'message' => 'required|string|min:5|max:1000',
+        ]);
+
+        MatkaTip::create([
+            'tip_type' => 'contact_message',
+            'title' => "Contact: {$data['subject']} ({$data['name']})",
+            'tip_date' => Carbon::today(),
+            'payload' => $data,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'आपका संदेश प्राप्त हो गया है! हमारी सपोर्ट टीम जल्द संपर्क करेगी।');
+    }
+
+    public function submitAdInquiry(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|min:2|max:100',
+            'market_or_site' => 'required|string|min:2|max:120',
+            'contact' => 'required|string|min:6|max:100',
+            'package' => 'required|in:banner_ad,market_listing,vip_notice',
+            'message' => 'nullable|string|max:500',
+        ]);
+
+        MatkaTip::create([
+            'tip_type' => 'ad_inquiry',
+            'title' => "Ad Inquiry: {$data['market_or_site']} ({$data['package']})",
+            'tip_date' => Carbon::today(),
+            'payload' => $data,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'आपकी Advertisement रिक्वेस्ट सबमिट हो गई है! हमारी टीम जल्द संपर्क करेगी।');
     }
 }

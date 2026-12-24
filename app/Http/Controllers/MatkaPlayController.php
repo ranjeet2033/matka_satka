@@ -39,6 +39,9 @@ class MatkaPlayController extends Controller
 
     public function placeBet(Request $request)
     {
+        if ((auth()->user()->status ?? 'active') !== 'active') {
+            return back()->with('error', 'Your account has been deactivated by Admin.');
+        }
         $data = $request->validate([
             'market_id' => 'required|exists:matka_markets,id',
             'session' => 'required|in:open,close,jodi,sangam',
@@ -91,6 +94,9 @@ class MatkaPlayController extends Controller
 
     public function placeBatchBets(Request $request): JsonResponse
     {
+        if ((auth()->user()->status ?? 'active') !== 'active') {
+            return response()->json(['ok' => false, 'message' => 'Your account has been deactivated by Admin.'], 403);
+        }
         $data = $request->validate([
             'items' => 'required|array|min:1|max:50',
             'items.*.market_id' => 'required|exists:matka_markets,id',
@@ -212,6 +218,26 @@ class MatkaPlayController extends Controller
         $recentBets = MatkaBet::with('market')->where('user_id', $user->id)->orderByDesc('created_at')->take(15)->get();
 
         return view('matka.profile', compact('user', 'recentBets'));
+    }
+
+    public function history(Request $request)
+    {
+        $user = auth()->user();
+        $status = $request->query('status');
+        $marketId = $request->query('market_id');
+        $markets = MatkaMarket::where('is_active', true)->orderBy('sort_order')->get();
+
+        $betsQuery = MatkaBet::with('market')->where('user_id', $user->id)->orderByDesc('created_at');
+        if ($status) {
+            $betsQuery->where('status', $status);
+        }
+        if ($marketId) {
+            $betsQuery->where('market_id', (int) $marketId);
+        }
+        $bets = $betsQuery->paginate(20)->withQueryString();
+        $ledger = LudoLedgerTransaction::where('user_id', $user->id)->orderByDesc('created_at')->take(25)->get();
+
+        return view('matka.history', compact('user', 'bets', 'ledger', 'markets', 'status', 'marketId'));
     }
 
     public function subscribeVip(Request $request)

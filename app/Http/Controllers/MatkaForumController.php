@@ -50,6 +50,9 @@ class MatkaForumController extends Controller
 
     public function store(Request $request, string $slug)
     {
+        if ((auth()->user()->status ?? 'active') !== 'active') {
+            return back()->with('error', 'Your account has been deactivated by Admin.');
+        }
         if (!array_key_exists($slug, self::FORUMS)) {
             abort(404);
         }

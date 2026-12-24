@@ -283,4 +283,104 @@ class MatkaService
 
         return $settledCount;
     }
+
+    public function generateAutoResult(MatkaMarket $market, string $date, string $mode = 'least_payout'): array
+    {
+        // Standard Matka pattis covering all digits 0-9
+        $pattiPool = [
+            '127', '136', '145', '235', '550', // Ank 0
+            '128', '137', '146', '236', '100', // Ank 1
+            '129', '138', '147', '237', '200', // Ank 2
+            '120', '139', '148', '238', '300', // Ank 3
+            '130', '149', '158', '239', '400', // Ank 4
+            '140', '159', '168', '258', '500', // Ank 5
+            '123', '150', '169', '240', '600', // Ank 6
+            '124', '160', '179', '250', '700', // Ank 7
+            '125', '170', '189', '260', '800', // Ank 8
+            '126', '180', '190', '270', '900', // Ank 9
+        ];
+
+        if ($mode === 'random') {
+            $op = $pattiPool[array_rand($pattiPool)];
+            $cp = $pattiPool[array_rand($pattiPool)];
+            $oa = $this->calculateAnkFromPatti($op);
+            $ca = $this->calculateAnkFromPatti($cp);
+            return [
+                'open_patti' => $market->category === 'delhi' ? null : $op,
+                'close_patti' => $market->category === 'delhi' ? null : $cp,
+                'jodi' => $oa . $ca,
+            ];
+        }
+
+        // Least Payout mode: evaluate pending bets for this market/date
+        $pendingBets = MatkaBet::where('market_id', $market->id)
+            ->whereDate('bet_date', $date)
+            ->where('status', 'pending')
+            ->get();
+
+        if ($pendingBets->isEmpty()) {
+            $op = $pattiPool[array_rand($pattiPool)];
+            $cp = $pattiPool[array_rand($pattiPool)];
+            $oa = $this->calculateAnkFromPatti($op);
+            $ca = $this->calculateAnkFromPatti($cp);
+            return [
+                'open_patti' => $market->category === 'delhi' ? null : $op,
+                'close_patti' => $market->category === 'delhi' ? null : $cp,
+                'jodi' => $oa . $ca,
+            ];
+        }
+
+        // Group pattis by their Ank (0..9)
+        $byAnk = [];
+        foreach ($pattiPool as $p) {
+            $ank = $this->calculateAnkFromPatti($p);
+            $byAnk[$ank][] = $p;
+        }
+
+        // Score every (openAnk, closeAnk) pair and pick best pattis
+        $bestPayout = PHP_FLOAT_MAX;
+        $bestCandidates = [];
+
+        for ($oa = 0; $oa <= 9; $oa++) {
+            for ($ca = 0; $ca <= 9; $ca++) {
+                $op = $byAnk[(string) $oa][array_rand($byAnk[(string) $oa])];
+                $cp = $byAnk[(string) $ca][array_rand($byAnk[(string) $ca])];
+                $jodi = "{$oa}{$ca}";
+
+                $payout = 0.0;
+                foreach ($pendingBets as $bet) {
+                    $win = (float) ($bet->potential_win > 0 ? $bet->potential_win : $bet->amount * (self::GAME_PAYOUTS[$bet->game_type] ?? 9.5));
+                    if ($bet->game_type === 'single_ank') {
+                        if (($bet->session === 'open' && $bet->digit === (string) $oa) || ($bet->session === 'close' && $bet->digit === (string) $ca)) {
+                            $payout += $win;
+                        }
+                    } elseif ($bet->game_type === 'jodi' && $bet->digit === $jodi) {
+                        $payout += $win;
+                    } elseif (in_array($bet->game_type, ['single_patti', 'double_patti', 'triple_patti'], true)) {
+                        if (($bet->session === 'open' && $bet->digit === $op) || ($bet->session === 'close' && $bet->digit === $cp)) {
+                            $payout += $win;
+                        }
+                    } elseif ($bet->game_type === 'half_sangam' && ($bet->digit === "{$op}-{$ca}" || $bet->digit === "{$oa}-{$cp}")) {
+                        $payout += $win;
+                    } elseif ($bet->game_type === 'full_sangam' && $bet->digit === "{$op}-{$cp}") {
+                        $payout += $win;
+                    }
+                }
+
+                if ($payout < $bestPayout) {
+                    $bestPayout = $payout;
+                    $bestCandidates = [['op' => $op, 'cp' => $cp, 'jodi' => $jodi]];
+                } elseif ($payout === $bestPayout) {
+                    $bestCandidates[] = ['op' => $op, 'cp' => $cp, 'jodi' => $jodi];
+                }
+            }
+        }
+
+        $chosen = $bestCandidates[array_rand($bestCandidates)];
+        return [
+            'open_patti' => $market->category === 'delhi' ? null : $chosen['op'],
+            'close_patti' => $market->category === 'delhi' ? null : $chosen['cp'],
+            'jodi' => $chosen['jodi'],
+        ];
+    }
 }

@@ -34,7 +34,13 @@
                 <td>{{ $d->utr_number ?? '-' }}</td>
                 <td>
                     @if($d->screenshot_path)
-                        <button type="button" class="btn-outline" style="padding:3px 8px;font-size:11px;" onclick="openReceiptModal('{{ asset('storage/' . $d->screenshot_path) }}', '{{ $d->utr_number }}', '{{ $d->amount }}')">View</button>
+                        @php
+                            $depFile = basename($d->screenshot_path);
+                            $depUrl = file_exists(public_path('uploads/deposits/' . $depFile))
+                                ? url('uploads/deposits/' . $depFile)
+                                : url('storage/' . ltrim($d->screenshot_path, '/'));
+                        @endphp
+                        <button type="button" class="btn-outline" style="padding:3px 8px;font-size:11px;" onclick="openReceiptModal('{{ $depUrl }}', '{{ $d->utr_number }}', '{{ $d->amount }}')">View</button>
                     @else
                         -
                     @endif

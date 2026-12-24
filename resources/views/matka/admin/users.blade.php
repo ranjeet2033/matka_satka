@@ -48,6 +48,17 @@
                         </select>
                         <button type="submit" class="btn-outline" style="padding:4px 8px;font-size:11px;">Save</button>
                     </form>
+                    <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
+                        <button type="button" class="btn-outline" style="padding:3px 8px;font-size:11px;" onclick="openUserActivity({{ $u->id }})"><i class="fa-solid fa-chart-line"></i> Activity</button>
+                        @if(auth()->id() !== $u->id)
+                        <form method="POST" action="{{ url('/admin/matka/users/' . $u->id . '/toggle-status') }}" onsubmit="return admConfirmSubmit(this, '{{ ($u->status ?? 'active') === 'active' ? 'Deactivate' : 'Activate' }} user {{ $u->name }}?')">
+                            @csrf
+                            <button type="submit" class="{{ ($u->status ?? 'active') === 'active' ? 'btn-red' : 'btn-green' }}" style="padding:3px 8px;font-size:11px;">
+                                {{ ($u->status ?? 'active') === 'active' ? 'Deactivate' : 'Activate' }}
+                            </button>
+                        </form>
+                        @endif
+                    </div>
                 </td>
                 <td style="color:#86efac;font-weight:800;">₹{{ number_format((float) $u->coins, 0) }}</td>
                 <td>
@@ -75,4 +86,59 @@
     </table>
     <div style="margin-top:12px;">{{ $users->links() }}</div>
 </div>
+
+<!-- User Activity Modal -->
+<div id="userActivityModal" class="adm-modal-backdrop" onclick="if(event.target===this) closeUserActivity()">
+    <div class="adm-modal-box" style="max-width:680px;">
+        <div class="card-title">
+            <span><i class="fa-solid fa-chart-line"></i> User Activity &amp; History</span>
+            <button type="button" onclick="closeUserActivity()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">✕</button>
+        </div>
+        <div id="userActivityBody" style="font-size:13px;color:#e5e7eb;">Loading...</div>
+    </div>
+</div>
+<script>
+    async function openUserActivity(id) {
+        const modal = document.getElementById('userActivityModal');
+        const body = document.getElementById('userActivityBody');
+        body.innerHTML = '<div style="text-align:center;padding:20px;color:#aaa;">Loading activity...</div>';
+        modal.classList.add('open');
+
+        try {
+            const res = await fetch(`{{ url('/admin/matka/users') }}/${id}/activity`);
+            const data = await res.json();
+            if (!data.ok) {
+                body.innerHTML = '<div style="color:#fca5a5;">Failed to load activity.</div>';
+                return;
+            }
+            const s = data.summary;
+            const betRows = (data.bets || []).map(b => `
+                <tr><td>${b.date || '-'}</td><td>${b.market}</td><td>${b.game}</td><td style="color:#f8d866;font-weight:700;">${b.digit}</td><td>₹${b.amount}</td><td>${b.status}</td></tr>
+            `).join('') || '<tr><td colspan="6" style="text-align:center;color:#888;">No bets yet.</td></tr>';
+
+            const txRows = (data.ledger || []).map(tx => `
+                <tr><td>${tx.date || '-'}</td><td>${tx.description}</td><td style="color:${tx.delta >= 0 ? '#86efac' : '#fca5a5'};font-weight:700;">${tx.delta >= 0 ? '+' : ''}₹${tx.delta}</td><td>₹${tx.balance_after}</td></tr>
+            `).join('') || '<tr><td colspan="4" style="text-align:center;color:#888;">No transactions yet.</td></tr>';
+
+            body.innerHTML = `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:14px;">
+                    <div style="background:#0a0a0e;padding:8px;border-radius:8px;border:1px solid var(--border-gold);"><small style="color:#aaa;">User</small><div style="font-weight:700;color:#f8d866;">${s.name}</div></div>
+                    <div style="background:#0a0a0e;padding:8px;border-radius:8px;border:1px solid var(--border-gold);"><small style="color:#aaa;">Status</small><div style="font-weight:700;">${s.status}</div></div>
+                    <div style="background:#0a0a0e;padding:8px;border-radius:8px;border:1px solid var(--border-gold);"><small style="color:#aaa;">Balance</small><div style="font-weight:700;color:#86efac;">₹${s.coins}</div></div>
+                    <div style="background:#0a0a0e;padding:8px;border-radius:8px;border:1px solid var(--border-gold);"><small style="color:#aaa;">Bets / Won</small><div style="font-weight:700;">${s.total_bets} / ₹${s.total_won}</div></div>
+                    <div style="background:#0a0a0e;padding:8px;border-radius:8px;border:1px solid var(--border-gold);"><small style="color:#aaa;">Dep / Wd</small><div style="font-weight:700;">₹${s.total_deposited} / ₹${s.total_withdrawn}</div></div>
+                </div>
+                <h4 style="color:#f8d866;margin:10px 0 6px;">Recent Matka Bets</h4>
+                <div style="overflow-x:auto;margin-bottom:12px;"><table><thead><tr><th>Date</th><th>Market</th><th>Game</th><th>Digit</th><th>Amt</th><th>Status</th></tr></thead><tbody>${betRows}</tbody></table></div>
+                <h4 style="color:#f8d866;margin:10px 0 6px;">Recent Points Ledger</h4>
+                <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Description</th><th>Delta</th><th>Balance</th></tr></thead><tbody>${txRows}</tbody></table></div>
+            `;
+        } catch (e) {
+            body.innerHTML = '<div style="color:#fca5a5;">Error loading user activity.</div>';
+        }
+    }
+    function closeUserActivity() {
+        document.getElementById('userActivityModal').classList.remove('open');
+    }
+</script>
 @endsection

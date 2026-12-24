@@ -319,5 +319,150 @@ class MatkaRoutesTest extends TestCase
 
         // Membership page renders active VIP badge
         $this->actingAs($player)->get('/membership')->assertStatus(200)->assertSee('Active VIP:');
+
+        // Advertisement inquiry submission works
+        $this->post('/advertisement/inquiry', [
+            'name' => 'Ad Client',
+            'market_or_site' => 'GOLDEN DAY',
+            'contact' => '9876543210',
+            'package' => 'banner_ad',
+            'message' => 'Want 1 week homepage banner.',
+        ])->assertRedirect();
+
+        // Contact message submission works
+        $this->post('/contact/send', [
+            'name' => 'Support User',
+            'contact' => '9876543210',
+            'subject' => 'Wallet Help',
+            'message' => 'Testing contact support form.',
+        ])->assertRedirect();
+    }
+
+    public function test_auto_declare_result_least_payout_mode(): void
+    {
+        $market = MatkaMarket::first();
+        $admin = User::where('role', 'superadmin')->first() ?? User::create([
+            'name' => 'Auto Admin',
+            'username' => 'autoadm_' . rand(100, 999),
+            'email' => 'autoadm_' . rand(100, 999) . '@goldenmorning.in',
+            'password' => Hash::make('Admin@12345'),
+            'role' => 'superadmin',
+            'coins' => 0,
+        ]);
+        $player = User::create([
+            'name' => 'Auto Player',
+            'username' => 'autouser_' . rand(100, 999),
+            'email' => 'autouser_' . rand(100, 999) . '@goldenmorning.in',
+            'password' => Hash::make('Player@12345'),
+            'role' => 'user',
+            'coins' => 1000,
+        ]);
+
+        // Place a ₹500 bet on Single Ank 5
+        $this->actingAs($player)->postJson('/play/bet-batch', [
+            'items' => [
+                ['market_id' => $market->id, 'session' => 'open', 'game_type' => 'single_ank', 'digit' => '5', 'amount' => 500],
+            ],
+        ])->assertStatus(200);
+
+        // Auto Declare Result in least_payout mode should avoid digit 5 and settle bet as lost
+        $this->actingAs($admin)->post('/admin/matka/auto-declare-result', [
+            'market_id' => $market->id,
+            'result_date' => now()->toDateString(),
+            'mode' => 'least_payout',
+            'is_live' => 1,
+        ])->assertRedirect();
+
+        $bet = MatkaBet::where('user_id', $player->id)->first();
+        $this->assertEquals('lost', $bet->status);
+    }
+
+    public function test_new_registered_player_complete_lifecycle_with_admin(): void
+    {
+        $admin = User::where('role', 'superadmin')->first() ?? User::create([
+            'name' => 'Lifecycle Admin',
+            'username' => 'lifeadm_' . rand(100, 999),
+            'email' => 'lifeadm_' . rand(100, 999) . '@goldenmorning.in',
+            'password' => Hash::make('Admin@12345'),
+            'role' => 'superadmin',
+            'coins' => 0,
+        ]);
+
+        // 1. Register a brand new player via /register
+        $unique = rand(10000, 99999);
+        $this->post('/register', [
+            'name' => 'New Player ' . $unique,
+            'username' => 'newplayer' . $unique,
+            'email' => "newplayer{$unique}@goldenmorning.in",
+            'phone' => '98' . str_pad((string) $unique, 8, '0', STR_PAD_LEFT),
+            'password' => 'Player@12345',
+            'password_confirmation' => 'Player@12345',
+        ])->assertRedirect('/');
+
+        $newPlayer = User::where('email', "newplayer{$unique}@goldenmorning.in")->first();
+        $this->assertNotNull($newPlayer);
+
+        // 2. New player submits UPI deposit of ₹1000
+        $utr = 'UTRNEW' . $unique;
+        $this->actingAs($newPlayer)->post('/wallet/deposit/upi', [
+            'amount' => 1000,
+            'utr_number' => $utr,
+        ])->assertRedirect();
+
+        $dep = \App\Models\LudoUpiDeposit::where('utr_number', $utr)->first();
+        $this->assertNotNull($dep);
+
+        // 3. Admin approves deposit & sets Result Mode to manual
+        $this->actingAs($admin)->post("/admin/matka/deposits/{$dep->id}/approve")->assertRedirect();
+        $this->actingAs($admin)->post('/admin/matka/result-mode', ['matka_result_mode' => 'manual'])->assertRedirect();
+        $this->assertEquals('manual', \App\Models\LudoSetting::get('matka_result_mode'));
+
+        $newPlayer->refresh();
+        $balanceAfterDeposit = (float) $newPlayer->coins;
+        $this->assertGreaterThanOrEqual(1000.0, $balanceAfterDeposit);
+
+        // 4. New player places a ₹100 Single Ank '7' bet on market 1
+        $market = MatkaMarket::first();
+        $this->actingAs($newPlayer)->postJson('/play/bet-batch', [
+            'items' => [
+                ['market_id' => $market->id, 'session' => 'open', 'game_type' => 'single_ank', 'digit' => '7', 'amount' => 100],
+            ],
+        ])->assertStatus(200);
+
+        // 5. Admin declares Open Patti 160 (Ank = 7) -> New player wins ₹950
+        $this->actingAs($admin)->post('/admin/matka/declare-result', [
+            'market_id' => $market->id,
+            'result_date' => now()->toDateString(),
+            'open_patti' => '160',
+            'close_patti' => '689',
+            'is_live' => 1,
+        ])->assertRedirect();
+
+        $newPlayer->refresh();
+        $this->assertEquals($balanceAfterDeposit - 100 + 950, (float) $newPlayer->coins);
+
+        // 6. Verify wallet & ledger page renders 200 for new player
+        $this->actingAs($newPlayer)->get('/wallet')->assertStatus(200)->assertSee('UPI Deposit Approved');
+
+        // 7. Admin checks user activity JSON
+        $this->actingAs($admin)->getJson("/admin/matka/users/{$newPlayer->id}/activity")
+            ->assertStatus(200)
+            ->assertJson(['ok' => true]);
+
+        // 8. Admin deactivates user -> user cannot place bets (403)
+        $this->actingAs($admin)->post("/admin/matka/users/{$newPlayer->id}/toggle-status")->assertRedirect();
+        $newPlayer->refresh();
+        $this->assertEquals('suspended', $newPlayer->status);
+
+        $this->actingAs($newPlayer)->postJson('/play/bet-batch', [
+            'items' => [
+                ['market_id' => $market->id, 'session' => 'open', 'game_type' => 'single_ank', 'digit' => '5', 'amount' => 10],
+            ],
+        ])->assertStatus(403);
+
+        // 9. Admin reactivates user
+        $this->actingAs($admin)->post("/admin/matka/users/{$newPlayer->id}/toggle-status")->assertRedirect();
+        $newPlayer->refresh();
+        $this->assertEquals('active', $newPlayer->status);
     }
 }

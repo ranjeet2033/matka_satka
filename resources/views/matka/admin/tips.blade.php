@@ -118,7 +118,7 @@
 
 <div class="card">
     <div class="card-title"><span>❓ Add FAQ Item</span></div>
-    <form method="POST" action="{{ url('/admin/matka/tips/faq') }}" style="display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:center;">
+    <form method="POST" action="{{ url('/admin/matka/tips/faq') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:center;">
         @csrf
         <input type="text" name="question" placeholder="Question" required>
         <input type="text" name="answer" placeholder="Answer" required>

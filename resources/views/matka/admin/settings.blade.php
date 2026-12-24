@@ -66,6 +66,10 @@
                     <input type="number" name="max_withdrawal_amount" value="{{ $paymentSettings['max_withdrawal_amount'] }}" required style="width:100%;">
                 </div>
             </div>
+            <div>
+                <label style="display:block;font-size:12px;color:#f8d866;margin-bottom:4px;">New Signup Welcome Bonus (₹) — set 0 to disable</label>
+                <input type="number" name="welcome_bonus_points" min="0" max="100000" value="{{ $paymentSettings['welcome_bonus_points'] ?? 100 }}" required style="width:100%;">
+            </div>
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#86efac;">
                 <input type="checkbox" name="upi_deposits_enabled" value="1" @checked($paymentSettings['upi_deposits_enabled'])> Enable UPI Deposits
             </label>

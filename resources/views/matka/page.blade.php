@@ -96,6 +96,55 @@
                     </div>
                 </div>
 
+                @if($slug === 'advertisement')
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:18px;">
+                    <div style="background:#181820;border:1px solid var(--border-gold);border-radius:10px;padding:14px;text-align:center;">
+                        <div style="font-weight:800;color:var(--gold-1);">Homepage Banner Ad</div>
+                        <div style="font-size:20px;font-weight:800;margin:6px 0;">₹5,000 / Week</div>
+                        <div style="font-size:12px;color:var(--text-muted);">Top visibility across all visitors</div>
+                    </div>
+                    <div style="background:#181820;border:1px solid var(--border-gold);border-radius:10px;padding:14px;text-align:center;">
+                        <div style="font-weight:800;color:var(--gold-1);">Market Result Listing</div>
+                        <div style="font-size:20px;font-weight:800;margin:6px 0;">₹3,500 / Month</div>
+                        <div style="font-size:12px;color:var(--text-muted);">Live result + dedicated chart page</div>
+                    </div>
+                    <div style="background:#181820;border:1px solid var(--border-gold);border-radius:10px;padding:14px;text-align:center;">
+                        <div style="font-weight:800;color:var(--gold-1);">VIP Notice Slot</div>
+                        <div style="font-size:20px;font-weight:800;margin:6px 0;">₹2,500 / Week</div>
+                        <div style="font-size:12px;color:var(--text-muted);">Highlighted box in Notice Board</div>
+                    </div>
+                </div>
+
+                <form method="POST" action="{{ url('/advertisement/inquiry') }}" style="background:#181820;border:1px solid var(--border-gold);border-radius:10px;padding:16px;margin-bottom:18px;display:grid;gap:10px;">
+                    @csrf
+                    <h3 style="color:var(--gold-1);font-size:15px;"><i class="fa-solid fa-bullhorn"></i> Submit Advertisement / Market Listing Request</h3>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+                        <input type="text" name="name" value="{{ old('name') }}" required placeholder="Your Name" style="padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
+                        <input type="text" name="market_or_site" value="{{ old('market_or_site') }}" required placeholder="Market / Website Name" style="padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
+                        <input type="text" name="contact" value="{{ old('contact') }}" required placeholder="WhatsApp / Telegram / Phone" style="padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
+                        <select name="package" style="padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
+                            <option value="banner_ad">Homepage Banner Ad</option>
+                            <option value="market_listing">Market Result Listing</option>
+                            <option value="vip_notice">VIP Notice Slot</option>
+                        </select>
+                    </div>
+                    <textarea name="message" rows="2" placeholder="Additional details (optional)" style="width:100%;padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">{{ old('message') }}</textarea>
+                    <button type="submit" class="btn-gold" style="justify-content:center;padding:11px;">Send Advertisement Request →</button>
+                </form>
+                @elseif($slug === 'contact')
+                <form method="POST" action="{{ url('/contact/send') }}" style="background:#181820;border:1px solid var(--border-gold);border-radius:10px;padding:16px;margin-bottom:18px;display:grid;gap:10px;">
+                    @csrf
+                    <h3 style="color:var(--gold-1);font-size:15px;"><i class="fa-solid fa-paper-plane"></i> Send Support / Contact Message</h3>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+                        <input type="text" name="name" value="{{ old('name') }}" required placeholder="Your Name" style="padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
+                        <input type="text" name="contact" value="{{ old('contact') }}" required placeholder="Phone / Email / WhatsApp" style="padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
+                        <input type="text" name="subject" value="{{ old('subject') }}" required placeholder="Subject (e.g. Deposit / Result)" style="padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
+                    </div>
+                    <textarea name="message" rows="3" required minlength="5" placeholder="Write your message here..." style="width:100%;padding:10px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">{{ old('message') }}</textarea>
+                    <button type="submit" class="btn-gold" style="justify-content:center;padding:11px;">Send Message →</button>
+                </form>
+                @endif
+
             @elseif(in_array($slug, ['tos', 'privacy', 'about'], true))
                 <div style="background:#181820;border:1px solid rgba(212,175,55,0.25);border-radius:10px;padding:14px;margin-bottom:16px;font-size:13.5px;color:#d1d5db;line-height:1.8;">
                     @if($slug === 'tos')
@@ -106,7 +155,21 @@
                         <p>• We store only essential account details (Name, Username, Email, Phone) and encrypted passwords.</p>
                         <p>• UPI IDs and bank details submitted for withdrawals are used solely for payout settlement and are never shared with third parties.</p>
                     @else
-                        <p>{{ $siteSettings['site_name'] ?? 'Golden Morning' }} is a complete Matka platform featuring fastest live updates, historical Panel &amp; Jodi charts, community guessing forums, and real-time play with instant result settlement.</p>
+                        <p style="margin-bottom:12px;">{{ $siteSettings['site_name'] ?? 'Golden Morning' }} is a complete Matka platform featuring fastest live updates, historical Panel &amp; Jodi charts, community guessing forums, and real-time play with instant result settlement.</p>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+                            <div style="background:#101016;border:1px solid var(--border-gold);border-radius:8px;padding:10px;text-align:center;">
+                                <div style="font-size:20px;font-weight:800;color:var(--gold-1);">{{ $aboutStats['markets_count'] ?? 28 }}+</div>
+                                <div style="font-size:12px;color:var(--text-muted);">Live Matka Markets</div>
+                            </div>
+                            <div style="background:#101016;border:1px solid var(--border-gold);border-radius:8px;padding:10px;text-align:center;">
+                                <div style="font-size:20px;font-weight:800;color:#86efac;">{{ number_format($aboutStats['results_count'] ?? 1500) }}+</div>
+                                <div style="font-size:12px;color:var(--text-muted);">Historical Chart Records</div>
+                            </div>
+                            <div style="background:#101016;border:1px solid var(--border-gold);border-radius:8px;padding:10px;text-align:center;">
+                                <div style="font-size:20px;font-weight:800;color:#38bdf8;">24/7</div>
+                                <div style="font-size:12px;color:var(--text-muted);">Fast Support &amp; Payouts</div>
+                            </div>
+                        </div>
                     @endif
                 </div>
             @endif

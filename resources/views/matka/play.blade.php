@@ -39,6 +39,7 @@
         .digit-grid { gap: 6px; }
         .digit-chip { padding: 9px 2px; font-size: 14px; }
         #selectedMarketResult { font-size: 1rem !important; }
+        .play-top-grid, .play-input-grid { grid-template-columns: 1fr !important; }
     }
 </style>
 @endpush
@@ -79,7 +80,7 @@
             <div class="gm-section-header">🎮 Interactive Matka Play</div>
             <div class="gm-section-body">
                 @auth
-                <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:12px;">
+                <div class="play-top-grid" style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:12px;">
                     <div>
                         <label style="display:block;font-size:12px;color:var(--gold-1);margin-bottom:4px;">Market</label>
                         <select id="marketSelect" onchange="onMarketChange()" style="width:100%;padding:9px;background:#1a1a22;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
@@ -119,7 +120,7 @@
                 <div id="quickPickerWrap"></div>
 
                 <!-- Manual Digit & Stake -->
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
+                <div class="play-input-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
                     <div>
                         <label style="display:block;font-size:12px;color:var(--gold-1);margin-bottom:4px;">Selected Number</label>
                         <input type="text" id="digitInput" placeholder="e.g. 5" style="width:100%;padding:10px;background:#101016;color:#fff;border:1px solid var(--border-gold);border-radius:8px;font-weight:800;">

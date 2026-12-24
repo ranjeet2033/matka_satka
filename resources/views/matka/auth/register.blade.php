@@ -29,7 +29,7 @@
                     <input type="text" name="phone" value="{{ old('phone') }}" placeholder="10-digit mobile number"
                            style="width:100%;padding:10px 12px;background:#0a0a0e;color:#fff;border:1px solid var(--border-gold);border-radius:8px;">
                 </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
                     <div>
                         <label style="display:block;font-size:12px;font-weight:700;color:var(--gold-1);margin-bottom:4px;">Password</label>
                         <input type="password" name="password" required placeholder="Min 6 chars"

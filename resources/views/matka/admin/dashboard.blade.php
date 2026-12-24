@@ -12,6 +12,28 @@
     <div class="card" style="margin-bottom:0;"><div style="font-size:12px;color:#aaa;">Pending Withdrawals</div><div style="font-size:22px;font-weight:800;color:#fca5a5;">{{ $stats['pending_withdrawals'] }}</div></div>
 </div>
 
+<!-- Active Platform Result Mode Selector -->
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+    <div>
+        <div style="font-size:12px;color:#aaa;">Active Platform Result Mode</div>
+        <div style="font-size:16px;font-weight:800;color:#f8d866;">
+            @if($resultMode === 'least_payout') 🤖 AUTO — LEAST PAYOUT (HOUSE SAFE)
+            @elseif($resultMode === 'random') 🎲 AUTO — RANDOM FAIR DRAW
+            @else ✍️ MANUAL ADMIN DECLARE
+            @endif
+        </div>
+    </div>
+    <form method="POST" action="{{ url('/admin/matka/result-mode') }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        @csrf
+        <select name="matka_result_mode">
+            <option value="manual" @selected($resultMode === 'manual')>Manual Admin Declare</option>
+            <option value="least_payout" @selected($resultMode === 'least_payout')>Auto: Least Payout (House Safe)</option>
+            <option value="random" @selected($resultMode === 'random')>Auto: Random Fair Draw</option>
+        </select>
+        <button type="submit" class="btn">Save Mode</button>
+    </form>
+</div>
+
 <!-- Declare / Update Live Result Form -->
 <div class="card">
     <div class="card-title">
@@ -53,6 +75,42 @@
                 <input type="checkbox" name="is_live" value="1" checked> Set Live Ticker
             </label>
             <button type="submit" class="btn" style="width:100%;justify-content:center;">Declare &amp; Settle</button>
+        </div>
+    </form>
+</div>
+
+<!-- Auto Result Generator (Least Payout / Random) -->
+<div class="card">
+    <div class="card-title">
+        <span><i class="fa-solid fa-robot"></i> Auto Result Generator (Automatic Mode)</span>
+        <span class="badge badge-green">Least Payout or Random Draw</span>
+    </div>
+    <form method="POST" action="{{ url('/admin/matka/auto-declare-result') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">
+        @csrf
+        <div>
+            <label style="display:block;font-size:12px;margin-bottom:4px;color:#ccc;">Market</label>
+            <select name="market_id" required style="width:100%;">
+                @foreach($markets as $m)
+                    <option value="{{ $m->id }}">{{ $m->name }} ({{ strtoupper($m->category) }})</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label style="display:block;font-size:12px;margin-bottom:4px;color:#ccc;">Date</label>
+            <input type="date" name="result_date" value="{{ date('Y-m-d') }}" required style="width:100%;">
+        </div>
+        <div>
+            <label style="display:block;font-size:12px;margin-bottom:4px;color:#ccc;">Auto Mode</label>
+            <select name="mode" required style="width:100%;">
+                <option value="least_payout" @selected($resultMode !== 'random')>Least Payout (House Safe)</option>
+                <option value="random" @selected($resultMode === 'random')>Random Fair Draw</option>
+            </select>
+        </div>
+        <div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px;color:#f8d866;">
+                <input type="checkbox" name="is_live" value="1" checked> Set Live Ticker
+            </label>
+            <button type="submit" class="btn-green" style="width:100%;padding:9px 14px;font-size:13px;justify-content:center;">Auto Generate &amp; Settle</button>
         </div>
     </form>
 </div>

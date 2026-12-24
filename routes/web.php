@@ -34,7 +34,9 @@ Route::get('/page/{slug}', [MatkaController::class, 'page'])->name('matka.page')
 Route::get('/membership', fn () => app(MatkaController::class)->page('membership'))->name('matka.membership');
 Route::post('/membership/subscribe', [MatkaPlayController::class, 'subscribeVip'])->middleware('auth')->name('matka.membership.subscribe');
 Route::get('/advertisement', fn () => app(MatkaController::class)->page('advertisement'))->name('matka.advertisement');
+Route::post('/advertisement/inquiry', [MatkaController::class, 'submitAdInquiry'])->name('matka.advertisement.inquiry');
 Route::get('/contact', fn () => app(MatkaController::class)->page('contact'))->name('matka.contact');
+Route::post('/contact/send', [MatkaController::class, 'submitContact'])->name('matka.contact.send');
 Route::get('/about', fn () => app(MatkaController::class)->page('about'))->name('matka.about');
 Route::get('/tos', fn () => app(MatkaController::class)->page('tos'))->name('matka.tos');
 Route::get('/privacy', fn () => app(MatkaController::class)->page('privacy'))->name('matka.privacy');
@@ -68,7 +70,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [MatkaPlayController::class, 'profile'])->name('ludo.profile');
     Route::post('/profile/update', [LudoController::class, 'updateProfile'])->name('ludo.profile.update');
     Route::post('/profile/password', [LudoController::class, 'updatePassword'])->name('ludo.profile.password');
-    Route::get('/history', [MatkaPlayController::class, 'index'])->name('ludo.history');
+    Route::get('/history', [MatkaPlayController::class, 'history'])->name('ludo.history');
     Route::get('/notifications', [LudoController::class, 'notifications'])->name('ludo.notifications');
 });
 
@@ -86,7 +88,9 @@ Route::post('/admin/login', [AuthController::class, 'adminLogin'])->name('admin.
 
 Route::middleware(['auth', 'ludo.admin'])->prefix('admin/matka')->name('admin.matka.')->group(function () {
     Route::get('/dashboard', [MatkaAdminController::class, 'dashboard'])->name('dashboard');
+    Route::post('/result-mode', [MatkaAdminController::class, 'setResultMode'])->name('resultMode');
     Route::post('/declare-result', [MatkaAdminController::class, 'declareResult'])->name('declareResult');
+    Route::post('/auto-declare-result', [MatkaAdminController::class, 'autoDeclareResult'])->name('autoDeclareResult');
 
     // Markets CRUD
     Route::get('/markets', [MatkaAdminController::class, 'markets'])->name('markets');
@@ -126,6 +130,8 @@ Route::middleware(['auth', 'ludo.admin'])->prefix('admin/matka')->name('admin.ma
 
     // Users, Deposits & Withdrawals
     Route::get('/users', [MatkaAdminController::class, 'users'])->name('users');
+    Route::get('/users/{id}/activity', [MatkaAdminController::class, 'userActivity'])->name('users.activity');
+    Route::post('/users/{id}/toggle-status', [MatkaAdminController::class, 'toggleUserStatus'])->name('users.toggleStatus');
     Route::post('/users/{id}/coins', [MatkaAdminController::class, 'adjustUserCoins'])->name('users.coins');
     Route::post('/users/{id}/role-status', [MatkaAdminController::class, 'updateUserRoleStatus'])->name('users.roleStatus');
     Route::delete('/users/{id}', [MatkaAdminController::class, 'deleteUser'])->name('users.delete');
@@ -138,6 +144,7 @@ Route::middleware(['auth', 'ludo.admin'])->prefix('admin/matka')->name('admin.ma
     Route::post('/withdrawals/{id}/reject', [MatkaAdminController::class, 'rejectWithdrawal'])->name('withdrawals.reject');
 
     // Admin Settings & Password Change
+    Route::get('/history', [MatkaAdminController::class, 'history'])->name('history');
     Route::get('/settings', [MatkaAdminController::class, 'settings'])->name('settings');
     Route::post('/settings/password', [MatkaAdminController::class, 'updateAdminPassword'])->name('settings.password');
 });

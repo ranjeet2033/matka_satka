@@ -296,6 +296,9 @@
             <span class="adm-nav-left"><i class="fa-solid fa-building-columns"></i><span>Withdrawals</span></span>
             @if($pendingWithdrawalsCount > 0)<span class="adm-pill">{{ $pendingWithdrawalsCount }}</span>@endif
         </a>
+        <a href="{{ url('/admin/matka/history') }}" class="adm-nav-item {{ request()->is('admin/matka/history*') ? 'active' : '' }}">
+            <span class="adm-nav-left"><i class="fa-solid fa-clock-rotate-left"></i><span>Ledger History</span></span>
+        </a>
 
         <div class="adm-group-label">System</div>
         <a href="{{ url('/admin/matka/settings') }}" class="adm-nav-item {{ request()->is('admin/matka/settings*') ? 'active' : '' }}">

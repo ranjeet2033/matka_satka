@@ -265,11 +265,33 @@
         .gm-footer {
             background: #050507;
             border-top: 1px solid var(--border-gold);
-            padding: 28px 16px 70px;
-            text-align: center;
+            padding: 30px 16px 76px;
             color: var(--text-muted);
             font-size: 13px;
         }
+        .gm-footer-grid {
+            max-width: 1120px;
+            margin: 0 auto 18px;
+            display: grid;
+            grid-template-columns: 1.4fr 1fr 1fr;
+            gap: 20px;
+            text-align: left;
+        }
+        .gm-footer-col h4 {
+            color: var(--gold-1);
+            font-size: 13px;
+            font-weight: 800;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .gm-footer-col a {
+            display: block;
+            color: var(--text-muted);
+            font-size: 12.5px;
+            padding: 3px 0;
+        }
+        .gm-footer-col a:hover { color: var(--gold-1); }
 
         .alert-success {
             background: rgba(22, 163, 74, 0.16);
@@ -321,13 +343,14 @@
         .gm-mbn-item span:first-child { font-size: 16px; }
 
         @media (max-width: 768px) {
-            .gm-navbar { padding: 8px 10px; }
-            .gm-brand { font-size: 0.88rem; letter-spacing: 0.03em; }
-            .gm-nav-left { gap: 8px; }
-            .gm-hamburger { width: 34px; height: 34px; font-size: 18px; }
-            .gm-nav-right { gap: 6px; }
+            .gm-navbar { padding: 8px 10px; flex-wrap: nowrap; gap: 6px; }
+            .gm-brand { font-size: 0.84rem; letter-spacing: 0.02em; white-space: nowrap; }
+            .gm-nav-left { gap: 7px; min-width: 0; }
+            .gm-hamburger { width: 32px; height: 32px; font-size: 16px; flex-shrink: 0; }
+            .gm-nav-right { gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+            .gm-nav-right .hide-xs { display: none !important; }
             .lang-btn { padding: 4px 7px; font-size: 11px; }
-            .btn-gold, .btn-outline-gold { padding: 6px 10px; font-size: 12px; }
+            .btn-gold, .btn-outline-gold { padding: 6px 9px; font-size: 11.5px; white-space: nowrap; }
             .gm-container { padding: 10px 8px 84px; }
             .gm-section-header { font-size: 0.92rem; padding: 9px 10px; }
             .gm-section-body { padding: 10px; }
@@ -335,11 +358,12 @@
             .fab-left, .fab-right { bottom: 68px; }
             .fab-circle { width: 38px; height: 38px; font-size: 15px; }
             .fab-refresh { padding: 6px 10px; font-size: 11px; }
-            .gm-footer { padding: 24px 12px 90px; }
+            .gm-footer { padding: 24px 12px 92px; }
+            .gm-footer-grid { grid-template-columns: 1fr; text-align: center; gap: 16px; }
         }
-        @media (max-width: 420px) {
-            .gm-brand span:last-child { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .gm-nav-right .hide-xs { display: none; }
+        @media (max-width: 400px) {
+            .gm-brand { font-size: 0.75rem; }
+            .lang-btn { padding: 3px 6px; font-size: 10.5px; }
         }
 
         /* Reusable Modal & Toast */
@@ -493,31 +517,47 @@
 
 <!-- Footer -->
 <footer class="gm-footer">
-    <div class="font-display" style="color:var(--gold-1);font-size:1.1rem;font-weight:800;margin-bottom:10px;">
-        @if($gmLogoUrl)
-            <img src="{{ $gmLogoUrl }}" alt="{{ $gmSiteName }}" style="width:24px;height:24px;border-radius:5px;vertical-align:middle;margin-right:6px;">
-        @else
-            <i class="fa-solid fa-crown"></i>
-        @endif
-        {{ $gmSiteName }}
+    <div class="gm-footer-grid">
+        <div class="gm-footer-col">
+            <div class="font-display" style="color:var(--gold-1);font-size:1.1rem;font-weight:800;margin-bottom:8px;">
+                @if($gmLogoUrl)
+                    <img src="{{ $gmLogoUrl }}" alt="{{ $gmSiteName }}" style="width:24px;height:24px;border-radius:5px;vertical-align:middle;margin-right:6px;">
+                @else
+                    <i class="fa-solid fa-crown"></i>
+                @endif
+                {{ $gmSiteName }}
+            </div>
+            <p style="font-size:12px;line-height:1.6;margin-bottom:10px;">
+                {{ $gmSiteSettings['footer_text'] ?? 'Disclaimer: Golden Morning provides live Matka results, historical Jodi/Panel charts, and mathematical guessing archives for informational & entertainment purposes.' }}
+            </p>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:17px;justify-content:inherit;">
+                @if(!empty($gmSiteSettings['whatsapp_url']))<a href="{{ $gmSiteSettings['whatsapp_url'] }}" target="_blank" title="WhatsApp" style="color:#25D366;display:inline;"><i class="fa-brands fa-whatsapp"></i></a>@endif
+                @if(!empty($gmSiteSettings['telegram_url']))<a href="{{ $gmSiteSettings['telegram_url'] }}" target="_blank" title="Telegram" style="color:#38bdf8;display:inline;"><i class="fa-brands fa-telegram"></i></a>@endif
+                @if(!empty($gmSiteSettings['instagram_url']))<a href="{{ $gmSiteSettings['instagram_url'] }}" target="_blank" title="Instagram" style="color:#f472b6;display:inline;"><i class="fa-brands fa-instagram"></i></a>@endif
+                @if(!empty($gmSiteSettings['youtube_url']))<a href="{{ $gmSiteSettings['youtube_url'] }}" target="_blank" title="YouTube" style="color:#ef4444;display:inline;"><i class="fa-brands fa-youtube"></i></a>@endif
+                @if(!empty($gmSiteSettings['facebook_url']))<a href="{{ $gmSiteSettings['facebook_url'] }}" target="_blank" title="Facebook" style="color:#60a5fa;display:inline;"><i class="fa-brands fa-facebook"></i></a>@endif
+            </div>
+        </div>
+        <div class="gm-footer-col">
+            <h4>Quick Links</h4>
+            <a href="{{ url('/') }}">Home &amp; Live Results</a>
+            <a href="{{ url('/play') }}">Play Online Matka</a>
+            <a href="{{ url('/forum/satta-matka-guessing-forum') }}">Guessing Forum</a>
+            <a href="{{ url('/membership') }}">VIP Membership</a>
+            <a href="{{ url('/wallet') }}">Wallet &amp; Points</a>
+        </div>
+        <div class="gm-footer-col">
+            <h4>Support &amp; Info</h4>
+            <a href="{{ url('/contact') }}">Contact Support</a>
+            <a href="{{ url('/advertisement') }}">Advertisement</a>
+            <a href="{{ url('/about') }}">About Us</a>
+            <a href="{{ url('/tos') }}">Terms &amp; Conditions</a>
+            <a href="{{ url('/privacy') }}">Privacy Policy</a>
+        </div>
     </div>
-    <p style="max-width:680px;margin:0 auto 14px;font-size:12px;">
-        {{ $gmSiteSettings['footer_text'] ?? 'Disclaimer: Golden Morning provides live Matka results, historical Jodi/Panel charts, and mathematical guessing archives for informational & entertainment purposes.' }}
-    </p>
-    <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;font-size:16px;">
-        @if(!empty($gmSiteSettings['whatsapp_url']))<a href="{{ $gmSiteSettings['whatsapp_url'] }}" target="_blank" title="WhatsApp" style="color:#25D366;"><i class="fa-brands fa-whatsapp"></i></a>@endif
-        @if(!empty($gmSiteSettings['telegram_url']))<a href="{{ $gmSiteSettings['telegram_url'] }}" target="_blank" title="Telegram" style="color:#38bdf8;"><i class="fa-brands fa-telegram"></i></a>@endif
-        @if(!empty($gmSiteSettings['instagram_url']))<a href="{{ $gmSiteSettings['instagram_url'] }}" target="_blank" title="Instagram" style="color:#f472b6;"><i class="fa-brands fa-instagram"></i></a>@endif
-        @if(!empty($gmSiteSettings['youtube_url']))<a href="{{ $gmSiteSettings['youtube_url'] }}" target="_blank" title="YouTube" style="color:#ef4444;"><i class="fa-brands fa-youtube"></i></a>@endif
-        @if(!empty($gmSiteSettings['facebook_url']))<a href="{{ $gmSiteSettings['facebook_url'] }}" target="_blank" title="Facebook" style="color:#60a5fa;"><i class="fa-brands fa-facebook"></i></a>@endif
+    <div style="text-align:center;border-top:1px solid rgba(255,255,255,0.08);padding-top:14px;font-size:12px;">
+        © 2011 - {{ date('Y') }} {{ $gmSiteName }}. All Rights Reserved.
     </div>
-    <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
-        <a href="{{ url('/tos') }}">Terms &amp; Conditions</a>
-        <a href="{{ url('/privacy') }}">Privacy Policy</a>
-        <a href="{{ url('/contact') }}">Support</a>
-        <a href="{{ url('/membership') }}">VIP Zone</a>
-    </div>
-    <p style="font-size:12px;">© 2011 - {{ date('Y') }} {{ $gmSiteName }}. All Rights Reserved.</p>
 </footer>
 
 <!-- Global Confirm Modal & Toast -->
