@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @php
+        $admLogo = \App\Models\MatkaTip::where('tip_type', 'site_settings')->first()?->payload['logo_url'] ?? null;
+        $admFavicon = $admLogo ? asset($admLogo) : url('favicon.svg');
+    @endphp
+    <link rel="icon" type="{{ $admLogo ? 'image/png' : 'image/svg+xml' }}" href="{{ $admFavicon }}">
     <title>@yield('title', 'Golden Morning Admin Panel')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">

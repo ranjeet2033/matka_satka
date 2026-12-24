@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @php
+        $gmSiteSettings = \App\Models\MatkaTip::where('tip_type', 'site_settings')->first()?->payload ?? [];
+        $gmSiteName = $gmSiteSettings['site_name'] ?? 'GOLDEN MORNING';
+        $gmLogoUrl = !empty($gmSiteSettings['logo_url']) ? asset($gmSiteSettings['logo_url']) : null;
+        $gmFavicon = $gmLogoUrl ?: url('favicon.svg');
+    @endphp
+    <link rel="icon" type="{{ $gmLogoUrl ? 'image/png' : 'image/svg+xml' }}" href="{{ $gmFavicon }}">
+    <link rel="apple-touch-icon" href="{{ $gmFavicon }}">
     <title>@yield('title', 'GOLDEN MORNING — Live Matka Results, Charts & Guessing')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -386,11 +394,6 @@
     @stack('styles')
 </head>
 <body>
-@php
-    $gmSiteSettings = \App\Models\MatkaTip::where('tip_type', 'site_settings')->first()?->payload ?? [];
-    $gmSiteName = $gmSiteSettings['site_name'] ?? 'GOLDEN MORNING';
-    $gmLogoUrl = !empty($gmSiteSettings['logo_url']) ? asset($gmSiteSettings['logo_url']) : null;
-@endphp
 
 <!-- Sticky Top Navbar -->
 <header class="gm-navbar">
