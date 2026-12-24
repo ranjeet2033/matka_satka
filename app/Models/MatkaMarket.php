@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -71,5 +72,41 @@ class MatkaMarket extends Model
             return implode(' ', str_split($clean));
         }
         return $clean;
+    }
+
+    public function bettingStatus(?Carbon $now = null): array
+    {
+        $now = $now ?? Carbon::now();
+        if (!$this->is_active) {
+            return ['open_betting' => false, 'close_betting' => false, 'label' => 'INACTIVE'];
+        }
+        if ($this->schedule === 'Mon-Sat' && $now->isSunday()) {
+            return ['open_betting' => false, 'close_betting' => false, 'label' => 'HOLIDAY'];
+        }
+        if ($this->schedule === 'Mon-Fri' && $now->isWeekend()) {
+            return ['open_betting' => false, 'close_betting' => false, 'label' => 'HOLIDAY'];
+        }
+
+        try {
+            $openAt = $this->open_time ? Carbon::parse($now->format('Y-m-d') . ' ' . $this->open_time) : null;
+            $closeAt = $this->close_time ? Carbon::parse($now->format('Y-m-d') . ' ' . $this->close_time) : null;
+            if ($openAt && $closeAt && $closeAt->lessThan($openAt)) {
+                $closeAt->addDay();
+            }
+
+            if ($openAt && $now->lessThan($openAt)) {
+                return ['open_betting' => true, 'close_betting' => true, 'label' => 'OPEN'];
+            }
+            if ($closeAt && $now->lessThan($closeAt)) {
+                return ['open_betting' => false, 'close_betting' => true, 'label' => 'CLOSE ONLY'];
+            }
+            if ($closeAt && $now->greaterThanOrEqualTo($closeAt)) {
+                return ['open_betting' => false, 'close_betting' => false, 'label' => 'CLOSED'];
+            }
+        } catch (\Throwable $e) {
+            // Fallback to open if custom time string cannot be parsed
+        }
+
+        return ['open_betting' => true, 'close_betting' => true, 'label' => 'OPEN'];
     }
 }

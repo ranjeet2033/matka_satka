@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @php
         $gmSiteSettings = \App\Models\MatkaTip::where('tip_type', 'site_settings')->first()?->payload ?? [];
-        $gmSiteName = $gmSiteSettings['site_name'] ?? 'GOLDEN MORNING';
+        $gmSiteName = $gmSiteSettings['site_name'] ?? 'GOLDEN MUMBAI MORNING';
         $gmLogoUrl = !empty($gmSiteSettings['logo_url']) ? asset($gmSiteSettings['logo_url']) : null;
         $gmFavicon = $gmLogoUrl ?: url('favicon.svg');
     @endphp

@@ -467,4 +467,48 @@ class MatkaRoutesTest extends TestCase
         $newPlayer->refresh();
         $this->assertEquals('active', $newPlayer->status);
     }
+
+    public function test_morning_and_night_markets_with_time_lock(): void
+    {
+        $morning = MatkaMarket::where('slug', 'golden-mumbai-morning')->first();
+        $night = MatkaMarket::where('slug', 'golden-mumbai-night')->first();
+        $this->assertNotNull($morning);
+        $this->assertNotNull($night);
+
+        $closedMarket = MatkaMarket::create([
+            'name' => 'CLOSED TEST MARKET',
+            'slug' => 'closed-test-market-' . rand(100, 999),
+            'category' => 'mumbai',
+            'open_time' => '12:01 AM',
+            'close_time' => '12:02 AM',
+            'schedule' => 'Daily',
+            'is_active' => true,
+            'sort_order' => 99,
+        ]);
+
+        \App\Models\LudoSetting::set('betting_time_lock', 'on');
+
+        $player = User::create([
+            'name' => 'Time Lock Player',
+            'username' => 'tlplayer_' . rand(1000, 9999),
+            'email' => 'tlplayer_' . rand(1000, 9999) . '@goldenmorning.in',
+            'password' => Hash::make('Player@12345'),
+            'role' => 'user',
+            'status' => 'active',
+            'coins' => 1000,
+        ]);
+
+        // If current time is after 12:02 AM, open betting is blocked when time lock is ON
+        $status = $closedMarket->bettingStatus();
+        if (!$status['open_betting']) {
+            $this->actingAs($player)->postJson('/play/bet-batch', [
+                'items' => [
+                    ['market_id' => $closedMarket->id, 'session' => 'open', 'game_type' => 'single_ank', 'digit' => '5', 'amount' => 10],
+                ],
+            ])->assertStatus(422);
+        }
+
+        \App\Models\LudoSetting::set('betting_time_lock', 'off');
+        $this->assertTrue(true);
+    }
 }

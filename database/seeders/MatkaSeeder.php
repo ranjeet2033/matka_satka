@@ -25,7 +25,7 @@ class MatkaSeeder extends Seeder
         $today = Carbon::today();
 
         $mumbaiMarkets = [
-            ['GOLDEN MORNING', 'golden-morning', '09:15 AM', '10:15 AM', 'Daily', true, true, '258', '57', '160', '5'],
+            ['GOLDEN MUMBAI MORNING', 'golden-mumbai-morning', '09:15 AM', '10:15 AM', 'Daily', true, true, '258', '57', '160', '5'],
             ['KARNATAKA DAY', 'karnataka-day', '10:00 AM', '11:00 AM', 'Daily', false, false, '346', '38', '279', '3'],
             ['KALYAN MORNING', 'kalyan-morning', '11:00 AM', '12:02 PM', 'Daily', false, false, '148', '36', '123', '6'],
             ['SRIDEVI', 'sridevi', '11:35 AM', '12:35 PM', 'Daily', false, false, '249', '59', '450', '9'],
@@ -42,7 +42,7 @@ class MatkaSeeder extends Seeder
             ['KALYAN NIGHT', 'kalyan-night', '09:25 PM', '11:30 PM', 'Mon-Fri', true, false, '240', '64', '590', '4'],
             ['RAJDHANI NIGHT', 'rajdhani-night', '09:35 PM', '11:45 PM', 'Mon-Fri', false, false, '156', '27', '340', '7'],
             ['MAIN BAZAR', 'main-bazar', '09:40 PM', '12:05 AM', 'Mon-Fri', true, false, '378', '85', '230', '8'],
-            ['GOLDEN NIGHT', 'golden-night', '10:00 PM', '11:55 PM', 'Daily', true, false, '127', '09', '450', '9'],
+            ['GOLDEN MUMBAI NIGHT', 'golden-mumbai-night', '09:00 PM', '11:00 PM', 'Daily', true, false, '127', '09', '450', '9'],
             ['BHOOTNATH DAY', 'bhootnath-day', '12:15 PM', '01:15 PM', 'Daily', false, false, '138', '21', '470', '1'],
             ['BHOOTNATH NIGHT', 'bhootnath-night', '08:15 PM', '09:45 PM', 'Daily', false, false, '260', '83', '148', '3'],
         ];

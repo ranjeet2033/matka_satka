@@ -35,14 +35,14 @@
     .gm-hero-ray-left { left: -60px; transform: rotate(24deg); }
     .gm-hero-ray-right { right: -60px; transform: rotate(-24deg); background: linear-gradient(225deg, rgba(248, 216, 102, 0.28), transparent 70%); }
 
-    .gm-hero-inner { position: relative; z-index: 2; max-width: 920px; margin: 0 auto; }
+    .gm-hero-inner { position: relative; z-index: 2; max-width: 1120px; margin: 0 auto; }
 
     .gm-hero-crest {
-        display: inline-flex;
+        display: flex;
         align-items: center;
         justify-content: center;
         gap: 20px;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         margin-bottom: 14px;
     }
     .gm-word-wrap {
@@ -50,13 +50,15 @@
         flex-direction: column;
         align-items: center;
         gap: 2px;
+        min-width: 0;
     }
     .gm-crown-mini { font-size: 15px; filter: drop-shadow(0 0 6px rgba(248,216,102,0.7)); }
     .gm-hero-word {
         font-family: 'Cinzel', serif;
-        font-size: clamp(1.65rem, 4.4vw, 2.9rem);
+        font-size: clamp(1.25rem, 2.7vw, 2.25rem);
         font-weight: 800;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
         background: linear-gradient(180deg, #fff9d6 0%, #f8d866 42%, #c99a24 78%, #8f6b14 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
@@ -315,11 +317,11 @@
     .faq-a { display: none; padding-top: 8px; color: var(--text-muted); font-size: 13px; }
     .faq-item.open .faq-a { display: block; }
 
-    @media (max-width: 640px) {
+    @media (max-width: 768px) {
         .gm-hero { padding: 16px 10px 16px; }
-        .gm-hero-crest { gap: 10px; }
-        .gm-hero-word { font-size: 1.45rem; letter-spacing: 0.08em; }
-        .gm-emblem { width: 66px; height: 66px; border-radius: 12px; }
+        .gm-hero-crest { flex-direction: column; gap: 8px; }
+        .gm-hero-word { font-size: 1.35rem; letter-spacing: 0.08em; }
+        .gm-emblem { width: 72px; height: 72px; border-radius: 14px; }
         .gm-emblem span:first-child { font-size: 18px !important; }
         .gm-trust-strip { gap: 10px; padding: 5px 12px; font-size: 11px; }
         .gm-install-box { padding: 14px 10px; }
@@ -349,14 +351,14 @@
         <div class="gm-hero-crest">
             <div class="gm-word-wrap">
                 <span class="gm-crown-mini"><i class="fa-solid fa-crown" style="color:#f8d866;"></i></span>
-                <span class="gm-hero-word">{{ $siteSettings['hero_word_left'] ?? 'GOLDEN' }}</span>
+                <span class="gm-hero-word">{{ $siteSettings['hero_word_left'] ?? 'GOLDEN MUMBAI' }}</span>
             </div>
             <div class="gm-emblem">
                 @if(!empty($siteSettings['logo_url']))
-                    <img src="{{ asset($siteSettings['logo_url']) }}" alt="{{ $siteSettings['site_name'] ?? 'Golden Morning' }}" style="width:78px;height:78px;border-radius:14px;object-fit:cover;">
+                    <img src="{{ asset($siteSettings['logo_url']) }}" alt="{{ $siteSettings['site_name'] ?? 'Golden Mumbai Morning' }}" style="width:78px;height:78px;border-radius:14px;object-fit:cover;">
                 @else
                     <i class="fa-solid fa-trophy" style="font-size:28px;color:#f8d866;margin-bottom:4px;filter:drop-shadow(0 0 8px rgba(248,216,102,0.65));"></i>
-                    <span class="font-display" style="font-size:10.5px;font-weight:800;color:var(--gold-1);line-height:1.15;letter-spacing:0.06em;">{{ $siteSettings['hero_word_left'] ?? 'GOLDEN' }}<br>{{ $siteSettings['hero_word_right'] ?? 'MORNING' }}</span>
+                    <span class="font-display" style="font-size:10.5px;font-weight:800;color:var(--gold-1);line-height:1.15;letter-spacing:0.06em;">{{ $siteSettings['hero_word_left'] ?? 'GOLDEN MUMBAI' }}<br>{{ $siteSettings['hero_word_right'] ?? 'MORNING' }}</span>
                 @endif
             </div>
             <div class="gm-word-wrap">
@@ -376,7 +378,7 @@
         <!-- Install App Box -->
         <div class="gm-install-box">
             <div style="font-weight:800;color:var(--gold-1);font-size:15.5px;letter-spacing:0.03em;">
-                <i class="fa-solid fa-circle" style="color:#22c55e;font-size:10px;vertical-align:middle;"></i> Golden Morning App
+                <i class="fa-solid fa-circle" style="color:#22c55e;font-size:10px;vertical-align:middle;"></i> {{ ucwords(strtolower($siteSettings['site_name'] ?? 'Golden Mumbai Morning')) }} App
             </div>
             <p style="font-size:12px;color:var(--text-muted);margin-top:4px;" data-en="1-Tap Install on Phone Home Screen • Instant Fast Results" data-hi="फोन होम स्क्रीन पर 1-टैप में ऐप इनस्टॉल करें • तुरंत फास्ट रिजल्ट्स">
                 फोन होम स्क्रीन पर 1-टैप में ऐप इनस्टॉल करें • तुरंत फास्ट रिजल्ट्स
@@ -405,7 +407,7 @@
 <!-- Latest Golden Result Updates Bar -->
 <div class="gm-updates-bar">
     <span style="opacity:0;">spacer</span>
-    <span data-en="Latest Golden Morning Result Updates" data-hi="गोल्डन मॉर्निंग लाइव रिजल्ट अपडेट्स">Latest Golden Morning Result Updates</span>
+    <span data-en="Latest {{ ucwords(strtolower($siteSettings['site_name'] ?? 'Golden Mumbai Morning')) }} Result Updates" data-hi="{{ ucwords(strtolower($siteSettings['site_name'] ?? 'गोल्डन मुंबई मॉर्निंग')) }} लाइव रिजल्ट अपडेट्स">Latest {{ ucwords(strtolower($siteSettings['site_name'] ?? 'Golden Mumbai Morning')) }} Result Updates</span>
     <a href="#delhi-market" class="delhi-jump-pill">● DELHI MARKET ↗</a>
 </div>
 
@@ -585,6 +587,8 @@
                     <div class="market-time">
                         <i class="fa-regular fa-clock"></i> {{ $market->open_time }} - {{ $market->close_time }}
                         &nbsp; <span class="schedule-badge">{{ $market->schedule }}</span>
+                        @php $mStatus = $market->bettingStatus(); @endphp
+                        &nbsp; <span class="schedule-badge" style="border-color:{{ $mStatus['label'] === 'OPEN' ? '#22c55e' : ($mStatus['label'] === 'CLOSE ONLY' ? '#f59e0b' : '#ef4444') }};color:{{ $mStatus['label'] === 'OPEN' ? '#86efac' : ($mStatus['label'] === 'CLOSE ONLY' ? '#fde68a' : '#fca5a5') }};">{{ $mStatus['label'] }}</span>
                     </div>
                     <div class="market-actions">
                         <a href="{{ url('/play?market=' . $market->slug) }}" class="btn-outline-gold" style="padding:4px 10px;font-size:12px;"><i class="fa-solid fa-play"></i> Play</a>

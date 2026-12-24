@@ -918,6 +918,7 @@ class MatkaAdminController extends Controller
             'min_withdrawal_amount' => LudoSetting::get('min_withdrawal_amount', '100'),
             'max_withdrawal_amount' => LudoSetting::get('max_withdrawal_amount', '50000'),
             'welcome_bonus_points' => LudoSetting::get('welcome_bonus_points', '100'),
+            'betting_time_lock' => LudoSetting::get('betting_time_lock', 'off') === 'on',
         ];
 
         return view('matka.admin.deposits', compact('deposits', 'paymentSettings', 'status', 'q'));
@@ -940,6 +941,7 @@ class MatkaAdminController extends Controller
         ]);
 
         LudoSetting::set('upi_deposits_enabled', $request->boolean('upi_deposits_enabled') ? 'on' : 'off');
+        LudoSetting::set('betting_time_lock', $request->boolean('betting_time_lock') ? 'on' : 'off');
         foreach ($data as $k => $v) {
             LudoSetting::set($k, (string) $v);
         }
@@ -1066,6 +1068,7 @@ class MatkaAdminController extends Controller
             'min_withdrawal_amount' => LudoSetting::get('min_withdrawal_amount', '100'),
             'max_withdrawal_amount' => LudoSetting::get('max_withdrawal_amount', '50000'),
             'welcome_bonus_points' => LudoSetting::get('welcome_bonus_points', '100'),
+            'betting_time_lock' => LudoSetting::get('betting_time_lock', 'off') === 'on',
         ];
 
         return view('matka.admin.settings', compact('admin', 'siteCfg', 'paymentSettings'));

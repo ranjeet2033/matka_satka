@@ -261,7 +261,7 @@
 <!-- Sidebar -->
 <aside class="adm-sidebar" id="admSidebar">
     <div class="adm-brand">
-        <a href="{{ url('/admin/matka/dashboard') }}" class="adm-brand-text"><i class="fa-solid fa-crown"></i> GOLDEN MORNING</a>
+        <a href="{{ url('/admin/matka/dashboard') }}" class="adm-brand-text"><i class="fa-solid fa-crown"></i> GOLDEN MUMBAI MORNING</a>
         <button type="button" onclick="toggleAdminSidebar(false)" class="adm-hamburger" style="width:30px;height:30px;font-size:15px;"><i class="fa-solid fa-xmark"></i></button>
     </div>
 

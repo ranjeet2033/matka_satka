@@ -73,6 +73,9 @@
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#86efac;">
                 <input type="checkbox" name="upi_deposits_enabled" value="1" @checked($paymentSettings['upi_deposits_enabled'])> Enable UPI Deposits
             </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#f8d866;">
+                <input type="checkbox" name="betting_time_lock" value="1" @checked($paymentSettings['betting_time_lock'] ?? false)> Enforce Market Open/Close Betting Time Lock
+            </label>
             <button type="submit" class="btn" style="justify-content:center;padding:10px;">Save Payment Settings</button>
         </form>
     </div>

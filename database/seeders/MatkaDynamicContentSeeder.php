@@ -32,11 +32,11 @@ class MatkaDynamicContentSeeder extends Seeder
         if (!MatkaTip::where('tip_type', 'site_settings')->exists()) {
             MatkaTip::create([
                 'tip_type' => 'site_settings',
-                'title' => 'Golden Morning Site Settings',
+                'title' => 'Golden Mumbai Morning Site Settings',
                 'tip_date' => $today,
                 'payload' => [
-                    'site_name' => 'GOLDEN MORNING',
-                    'hero_word_left' => 'GOLDEN',
+                    'site_name' => 'GOLDEN MUMBAI MORNING',
+                    'hero_word_left' => 'GOLDEN MUMBAI',
                     'hero_word_right' => 'MORNING',
                     'logo_url' => null,
                     'whatsapp_url' => 'https://wa.me/919999999999',

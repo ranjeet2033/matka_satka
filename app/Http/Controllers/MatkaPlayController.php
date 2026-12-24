@@ -51,6 +51,10 @@ class MatkaPlayController extends Controller
         ]);
 
         $market = MatkaMarket::where('id', $data['market_id'])->where('is_active', true)->firstOrFail();
+        $timeErr = $this->checkBettingTimeWindow($market, $data['session']);
+        if ($timeErr) {
+            return back()->with('error', $timeErr)->withInput();
+        }
         $digit = trim($data['digit']);
 
         $validationError = $this->validateDigitForGameType($data['game_type'], $digit);
@@ -108,6 +112,14 @@ class MatkaPlayController extends Controller
 
         $totalStake = 0;
         foreach ($data['items'] as $idx => $item) {
+            $marketObj = MatkaMarket::where('id', (int) $item['market_id'])->where('is_active', true)->first();
+            if (!$marketObj) {
+                return response()->json(['ok' => false, 'message' => 'Selected market is inactive.'], 422);
+            }
+            $timeErr = $this->checkBettingTimeWindow($marketObj, $item['session']);
+            if ($timeErr) {
+                return response()->json(['ok' => false, 'message' => $timeErr], 422);
+            }
             $err = $this->validateDigitForGameType($item['game_type'], trim($item['digit']));
             if ($err) {
                 return response()->json(['ok' => false, 'message' => "Item #" . ($idx + 1) . ": {$err}"], 422);
@@ -298,6 +310,21 @@ class MatkaPlayController extends Controller
         }
 
         return back()->with('success', "💎 {$plan['name']} activated! Your VIP Leak Tips are now unlocked.");
+    }
+
+    private function checkBettingTimeWindow(MatkaMarket $market, string $session): ?string
+    {
+        if (LudoSetting::get('betting_time_lock', 'off') !== 'on') {
+            return null;
+        }
+        $status = $market->bettingStatus();
+        if (in_array($session, ['open', 'jodi', 'sangam'], true) && !$status['open_betting']) {
+            return "{$market->name} Open/Jodi betting is currently {$status['label']} (Open Time: {$market->open_time}).";
+        }
+        if ($session === 'close' && !$status['close_betting']) {
+            return "{$market->name} Close betting is currently {$status['label']} (Close Time: {$market->close_time}).";
+        }
+        return null;
     }
 
     private function validateDigitForGameType(string $gameType, string $digit): ?string
