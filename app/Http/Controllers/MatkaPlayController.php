@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LudoLedgerTransaction;
+use App\Models\LudoSetting;
+use App\Models\LudoUpiDeposit;
+use App\Models\LudoWithdrawalRequest;
 use App\Models\MatkaBet;
 use App\Models\MatkaMarket;
 use App\Services\MatkaService;
@@ -174,6 +178,100 @@ class MatkaPlayController extends Controller
         }
 
         return back()->with('success', 'Bet cancelled and points refunded to your wallet.');
+    }
+
+    public function wallet()
+    {
+        $user = auth()->user();
+        $deposits = LudoUpiDeposit::where('user_id', $user->id)->orderByDesc('created_at')->take(15)->get();
+        $withdrawals = LudoWithdrawalRequest::where('user_id', $user->id)->orderByDesc('created_at')->take(15)->get();
+        $ledger = LudoLedgerTransaction::where('user_id', $user->id)->orderByDesc('created_at')->take(25)->get();
+
+        $walletStats = [
+            'total_deposited' => LudoUpiDeposit::where('user_id', $user->id)->where('status', 'approved')->sum('amount'),
+            'total_withdrawn' => LudoWithdrawalRequest::where('user_id', $user->id)->where('status', 'approved')->sum('amount'),
+            'total_won' => MatkaBet::where('user_id', $user->id)->where('status', 'won')->sum('win_amount'),
+        ];
+
+        $paymentSettings = [
+            'upi_enabled' => LudoController::isUpiDepositsEnabled(),
+            'upi_id' => LudoSetting::get('upi_id', 'goldenmorning@upi'),
+            'upi_name' => LudoSetting::get('upi_name', 'Golden Morning Matka'),
+            'min_deposit' => (int) LudoSetting::get('upi_min_deposit', 100),
+            'max_deposit' => (int) LudoSetting::get('upi_max_deposit', 50000),
+            'min_withdrawal' => (int) LudoSetting::get('min_withdrawal_amount', 100),
+            'max_withdrawal' => (int) LudoSetting::get('max_withdrawal_amount', 50000),
+        ];
+
+        return view('matka.wallet', compact('user', 'deposits', 'withdrawals', 'ledger', 'walletStats', 'paymentSettings'));
+    }
+
+    public function profile()
+    {
+        $user = auth()->user();
+        $recentBets = MatkaBet::with('market')->where('user_id', $user->id)->orderByDesc('created_at')->take(15)->get();
+
+        return view('matka.profile', compact('user', 'recentBets'));
+    }
+
+    public function subscribeVip(Request $request)
+    {
+        $data = $request->validate([
+            'plan_index' => 'required|integer|min:0|max:10',
+        ]);
+
+        $plans = \App\Models\MatkaTip::where('tip_type', 'vip_plans')->first()?->payload['plans'] ?? [];
+        $plan = $plans[$data['plan_index']] ?? null;
+        if (!$plan) {
+            return back()->withErrors(['plan' => 'Selected VIP plan not found.']);
+        }
+
+        $price = (int) preg_replace('/\D+/', '', (string) ($plan['price'] ?? '500'));
+        $days = str_contains(strtolower($plan['name'] ?? ''), 'month') ? 30 : (str_contains(strtolower($plan['name'] ?? ''), 'week') ? 7 : 1);
+
+        $error = null;
+        DB::transaction(function () use ($plan, $price, $days, &$error) {
+            $user = \App\Models\User::where('id', auth()->id())->lockForUpdate()->first();
+            if (!$user || (float) $user->coins < $price) {
+                $error = "Insufficient wallet balance. Need ₹{$price} to activate {$plan['name']}.";
+                return;
+            }
+
+            $before = (float) $user->coins;
+            $user->decrement('coins', $price);
+
+            LudoLedgerTransaction::create([
+                'tx_uid' => 'TX-' . strtoupper(\Illuminate\Support\Str::random(10)),
+                'user_id' => $user->id,
+                'type' => 'admin_adjustment',
+                'points_delta' => -$price,
+                'balance_before' => (int) $before,
+                'balance_after' => (int) ($before - $price),
+                'status' => 'successful',
+                'description' => "VIP Membership Activated: {$plan['name']} ({$days}d)",
+                'reason' => 'VIP Membership Subscription',
+            ]);
+
+            \App\Models\MatkaTip::updateOrCreate(
+                ['tip_type' => 'vip_subscription', 'title' => 'user_' . $user->id],
+                [
+                    'tip_date' => Carbon::today(),
+                    'payload' => [
+                        'user_id' => $user->id,
+                        'plan_name' => $plan['name'],
+                        'price' => $plan['price'],
+                        'expires_at' => now()->addDays($days)->toDateTimeString(),
+                    ],
+                    'is_active' => true,
+                ]
+            );
+        });
+
+        if ($error) {
+            return back()->with('error', $error);
+        }
+
+        return back()->with('success', "💎 {$plan['name']} activated! Your VIP Leak Tips are now unlocked.");
     }
 
     private function validateDigitForGameType(string $gameType, string $digit): ?string

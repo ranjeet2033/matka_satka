@@ -7,6 +7,7 @@
     <div class="card-title">
         <span>🎲 All Matka Bets</span>
         <form method="GET" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" name="q" value="{{ $q }}" placeholder="User or digit...">
             <select name="market_id" onchange="this.form.submit()">
                 <option value="">All Markets</option>
                 @foreach($markets as $m)
@@ -20,6 +21,9 @@
                 <option value="lost" @selected($status === 'lost')>Lost</option>
                 <option value="cancelled" @selected($status === 'cancelled')>Cancelled</option>
             </select>
+            <input type="date" name="date" value="{{ $date }}" onchange="this.form.submit()">
+            <button type="submit" class="btn">Filter</button>
+            @if($q || $marketId || $status || $date)<a href="{{ url('/admin/matka/bets') }}" class="btn-outline">Reset</a>@endif
         </form>
     </div>
     <table>
@@ -39,10 +43,20 @@
                 <td style="color:#86efac;">₹{{ number_format((float) $b->win_amount, 0) }}</td>
                 <td>
                     @if($b->status === 'pending')
-                    <form method="POST" action="{{ url('/admin/matka/bets/' . $b->id . '/cancel') }}" onsubmit="return confirm('Cancel bet & refund points?')">
-                        @csrf
-                        <button type="submit" class="btn-red">Cancel &amp; Refund</button>
-                    </form>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                        <form method="POST" action="{{ url('/admin/matka/bets/' . $b->id . '/settle') }}" onsubmit="return admConfirmSubmit(this, 'Mark bet as WON and credit ₹{{ $b->potential_win }}?')">
+                            @csrf <input type="hidden" name="outcome" value="won">
+                            <button type="submit" class="btn-green" style="padding:4px 8px;font-size:11px;">Won</button>
+                        </form>
+                        <form method="POST" action="{{ url('/admin/matka/bets/' . $b->id . '/settle') }}" onsubmit="return admConfirmSubmit(this, 'Mark bet as LOST?')">
+                            @csrf <input type="hidden" name="outcome" value="lost">
+                            <button type="submit" class="btn-outline" style="padding:4px 8px;font-size:11px;">Lost</button>
+                        </form>
+                        <form method="POST" action="{{ url('/admin/matka/bets/' . $b->id . '/cancel') }}" onsubmit="return admConfirmSubmit(this, 'Cancel bet and refund ₹{{ $b->amount }} to user wallet?')">
+                            @csrf
+                            <button type="submit" class="btn-red" style="padding:4px 8px;font-size:11px;">Refund</button>
+                        </form>
+                    </div>
                     @else
                         -
                     @endif

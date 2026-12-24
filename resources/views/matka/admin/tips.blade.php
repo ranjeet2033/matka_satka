@@ -65,6 +65,67 @@
     </form>
 </div>
 
+@php
+    $siteCfg = $tips->where('tip_type', 'site_settings')->first()?->payload ?? [];
+    $weeklyCfg = $tips->where('tip_type', 'weekly_chart')->first()?->payload ?? [];
+    $vipPlansCfg = $tips->where('tip_type', 'vip_plans')->first()?->payload['plans'] ?? [];
+    $monthlyCfg = $tips->where('tip_type', 'monthly_chart')->first()?->payload['specials'] ?? [];
+@endphp
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+    <div class="card">
+        <div class="card-title"><span>💎 VIP Membership Plans</span></div>
+        <form method="POST" action="{{ url('/admin/matka/tips/vip-plans') }}" style="display:grid;gap:8px;">
+            @csrf
+            @foreach($vipPlansCfg as $vp)
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,80px) minmax(0,1fr);gap:6px;">
+                <input type="text" name="name[]" value="{{ $vp['name'] ?? '' }}" placeholder="Plan Name" style="min-width:0;width:100%;">
+                <input type="text" name="price[]" value="{{ $vp['price'] ?? '' }}" placeholder="₹500" style="min-width:0;width:100%;">
+                <input type="text" name="desc[]" value="{{ $vp['desc'] ?? '' }}" placeholder="Description" style="min-width:0;width:100%;">
+            </div>
+            @endforeach
+            <button type="submit" class="btn" style="justify-content:center;">Update VIP Plans</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-title"><span>🗓️ Monthly Special Report</span></div>
+        <form method="POST" action="{{ url('/admin/matka/tips/monthly') }}" style="display:grid;gap:8px;">
+            @csrf
+            @foreach($monthlyCfg as $mc)
+            <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,65px) minmax(0,1fr) minmax(0,1fr);gap:6px;">
+                <input type="text" name="label[]" value="{{ $mc['label'] ?? '' }}" placeholder="Day Label" style="min-width:0;width:100%;">
+                <input type="text" name="ank[]" value="{{ $mc['ank'] ?? '' }}" placeholder="Ank" style="min-width:0;width:100%;">
+                <input type="text" name="jodi[]" value="{{ $mc['jodi'] ?? '' }}" placeholder="Jodi" style="min-width:0;width:100%;">
+                <input type="text" name="patti[]" value="{{ $mc['patti'] ?? '' }}" placeholder="Patti" style="min-width:0;width:100%;">
+            </div>
+            @endforeach
+            <button type="submit" class="btn" style="justify-content:center;">Update Monthly Report</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title"><span>📆 Weekly Chart Open/Close/Motor</span></div>
+    <form method="POST" action="{{ url('/admin/matka/tips/weekly') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end;">
+        @csrf
+        <input type="text" name="weekly_open" value="{{ $weeklyCfg['weekly_open'] ?? '2 - 5 - 7 - 9' }}" placeholder="Weekly Open" required>
+        <input type="text" name="weekly_close" value="{{ $weeklyCfg['weekly_close'] ?? '1 - 3 - 6 - 8' }}" placeholder="Weekly Close" required>
+        <input type="text" name="weekly_motor" value="{{ $weeklyCfg['weekly_motor'] ?? '1234678' }}" placeholder="Weekly Motor" required>
+        <button type="submit" class="btn" style="justify-content:center;">Update Weekly Chart</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-title"><span>❓ Add FAQ Item</span></div>
+    <form method="POST" action="{{ url('/admin/matka/tips/faq') }}" style="display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:center;">
+        @csrf
+        <input type="text" name="question" placeholder="Question" required>
+        <input type="text" name="answer" placeholder="Answer" required>
+        <button type="submit" class="btn">Add FAQ</button>
+    </form>
+</div>
+
 <div class="card" style="overflow-x:auto;">
     <div class="card-title"><span>📋 Active Tips ({{ $tips->count() }})</span></div>
     <table>
@@ -78,7 +139,7 @@
                 <td><strong>{{ $t->title }}</strong></td>
                 <td style="font-size:12px;color:#ccc;">{{ json_encode($t->payload) }}</td>
                 <td>
-                    <form method="POST" action="{{ url('/admin/matka/tips/' . $t->id) }}" onsubmit="return confirm('Delete this tip?')">
+                    <form method="POST" action="{{ url('/admin/matka/tips/' . $t->id) }}" onsubmit="return admConfirmSubmit(this, 'Delete this tip permanently?')">
                         @csrf @method('DELETE')
                         <button type="submit" class="btn-red">Delete</button>
                     </form>

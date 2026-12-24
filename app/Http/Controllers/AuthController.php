@@ -16,7 +16,7 @@ class AuthController extends Controller
 {
     public function showRegister()
     {
-        return view('authentication.sign_up');
+        return view('matka.auth.register');
     }
 
     public function register(Request $request)
@@ -147,8 +147,8 @@ class AuthController extends Controller
                 }
             }
 
-            return redirect()->to($redirectUrl ?: route('ludo.home'))
-                ->with('success', '🎉 Welcome to ' . config('ludo.brand_name', 'Fsaludoclub') . '! Your account has been created and you are now logged in.')
+            return redirect()->to($redirectUrl ?: route('matka.home'))
+                ->with('success', '🎉 Welcome to Golden Morning Matka! Your account has been created and you are now logged in.')
                 ->with('message', 'Registration successful!');
         } catch (Exception $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
@@ -185,7 +185,7 @@ class AuthController extends Controller
 
     public function showLogin()
     {
-        return view('authentication.sign_in');
+        return view('matka.auth.login');
     }
 
     public function showAdminLogin()
@@ -193,10 +193,10 @@ class AuthController extends Controller
         $this->ensureDefaultAdminUser();
 
         if (Auth::check() && in_array(Auth::user()->role, ['admin', 'superadmin', 'support_staff', 'moderator'])) {
-            return redirect()->route('admin.ludo.dashboard');
+            return redirect()->route('admin.matka.dashboard');
         }
 
-        return view('admin.ludo.login');
+        return view('matka.auth.admin_login');
     }
 
     public function adminLogin(Request $request)
@@ -235,7 +235,7 @@ class AuthController extends Controller
 
             $request->session()->regenerate();
 
-            return redirect()->intended('/admin/ludo/dashboard');
+            return redirect()->intended('/admin/matka/dashboard');
         }
 
         return redirect()->back()
@@ -485,7 +485,7 @@ class AuthController extends Controller
         }
 
         if (!$redirectUrl) {
-            $redirectUrl = $isAdmin ? route('admin.ludo.dashboard') : route('ludo.home');
+            $redirectUrl = $isAdmin ? route('admin.matka.dashboard') : route('matka.home');
         }
 
         if ($request->expectsJson() || $request->ajax()) {
@@ -544,7 +544,7 @@ class AuthController extends Controller
             }
 
             if ($isAdmin) {
-                return redirect()->intended('/admin/ludo/dashboard');
+                return redirect()->intended('/admin/matka/dashboard');
             } else {
                 return redirect()->intended('/');
             }

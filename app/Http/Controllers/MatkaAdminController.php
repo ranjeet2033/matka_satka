@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LudoLedgerTransaction;
+use App\Models\LudoSetting;
 use App\Models\LudoUpiDeposit;
 use App\Models\LudoWithdrawalRequest;
 use App\Models\MatkaBet;
@@ -14,6 +16,7 @@ use App\Services\MatkaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class MatkaAdminController extends Controller
@@ -43,22 +46,36 @@ class MatkaAdminController extends Controller
         return view('matka.admin.dashboard', compact('stats', 'markets', 'recentBets', 'todayResults'));
     }
 
-    public function markets()
+    public function markets(Request $request)
     {
-        $markets = MatkaMarket::orderBy('sort_order')->get();
-        return view('matka.admin.markets', compact('markets'));
+        $category = $request->query('category');
+        $q = trim((string) $request->query('q', ''));
+
+        $query = MatkaMarket::orderBy('sort_order');
+        if ($category) {
+            $query->where('category', $category);
+        }
+        if ($q !== '') {
+            $query->where('name', 'like', "%{$q}%");
+        }
+        $markets = $query->paginate(25)->withQueryString();
+
+        return view('matka.admin.markets', compact('markets', 'category', 'q'));
     }
 
     public function storeMarket(Request $request)
     {
         $data = $request->validate([
-            'name' => 'required|string|max:100',
+            'name' => 'required|string|max:100|unique:matka_markets,name',
             'category' => 'required|in:mumbai,delhi,starline',
             'open_time' => 'nullable|string|max:30',
             'close_time' => 'nullable|string|max:30',
             'schedule' => 'required|string|max:40',
-            'sort_order' => 'nullable|integer',
-            'final_ank' => 'nullable|string|max:5',
+            'sort_order' => 'nullable|integer|min:0|max:9999',
+            'final_ank' => 'nullable|regex:/^\d$/',
+        ], [
+            'name.unique' => 'A market with this name already exists.',
+            'final_ank.regex' => 'Final Ank must be a single digit (0-9).',
         ]);
 
         $slug = Str::slug($data['name']);
@@ -86,13 +103,15 @@ class MatkaAdminController extends Controller
     {
         $market = MatkaMarket::findOrFail($id);
         $data = $request->validate([
-            'name' => 'required|string|max:100',
+            'name' => 'required|string|max:100|unique:matka_markets,name,' . $id,
             'category' => 'required|in:mumbai,delhi,starline',
             'open_time' => 'nullable|string|max:30',
             'close_time' => 'nullable|string|max:30',
             'schedule' => 'required|string|max:40',
-            'sort_order' => 'nullable|integer',
-            'final_ank' => 'nullable|string|max:5',
+            'sort_order' => 'nullable|integer|min:0|max:9999',
+            'final_ank' => 'nullable|regex:/^\d$/',
+        ], [
+            'final_ank.regex' => 'Final Ank must be a single digit (0-9).',
         ]);
 
         if ($request->boolean('is_live')) {
@@ -134,17 +153,25 @@ class MatkaAdminController extends Controller
         $data = $request->validate([
             'market_id' => 'required|exists:matka_markets,id',
             'result_date' => 'required|date',
-            'open_patti' => 'nullable|string|max:10',
-            'jodi' => 'nullable|string|max:10',
-            'close_patti' => 'nullable|string|max:10',
+            'open_patti' => 'nullable|regex:/^\d{3}$/',
+            'jodi' => 'nullable|regex:/^\d{2}$/',
+            'close_patti' => 'nullable|regex:/^\d{3}$/',
             'slot_label' => 'nullable|string|max:30',
             'is_live' => 'nullable|boolean',
+        ], [
+            'open_patti.regex' => 'Open Patti must be exactly 3 digits (e.g. 160).',
+            'close_patti.regex' => 'Close Patti must be exactly 3 digits (e.g. 689).',
+            'jodi.regex' => 'Jodi must be exactly 2 digits (e.g. 73).',
         ]);
 
+        if (empty($data['open_patti']) && empty($data['close_patti']) && empty($data['jodi'])) {
+            return back()->withErrors(['open_patti' => 'Please enter at least Open Patti, Close Patti, or Jodi.'])->withInput();
+        }
+
         $market = MatkaMarket::findOrFail($data['market_id']);
-        $openPatti = $data['open_patti'] ? preg_replace('/\D+/', '', $data['open_patti']) : null;
-        $closePatti = $data['close_patti'] ? preg_replace('/\D+/', '', $data['close_patti']) : null;
-        $jodi = $data['jodi'] ? preg_replace('/\D+/', '', $data['jodi']) : null;
+        $openPatti = !empty($data['open_patti']) ? preg_replace('/\D+/', '', $data['open_patti']) : null;
+        $closePatti = !empty($data['close_patti']) ? preg_replace('/\D+/', '', $data['close_patti']) : null;
+        $jodi = !empty($data['jodi']) ? preg_replace('/\D+/', '', $data['jodi']) : null;
 
         $openAnk = $this->matkaService->calculateAnkFromPatti($openPatti);
         $closeAnk = $this->matkaService->calculateAnkFromPatti($closePatti);
@@ -199,20 +226,56 @@ class MatkaAdminController extends Controller
     {
         $markets = MatkaMarket::orderBy('sort_order')->get();
         $marketId = $request->query('market_id');
+        $date = $request->query('date');
 
         $query = MatkaResult::with('market')->orderByDesc('result_date')->orderByDesc('id');
         if ($marketId) {
             $query->where('market_id', (int) $marketId);
         }
-        $results = $query->paginate(35)->withQueryString();
+        if ($date) {
+            $query->whereDate('result_date', $date);
+        }
+        $results = $query->paginate(30)->withQueryString();
 
-        return view('matka.admin.results', compact('markets', 'results', 'marketId'));
+        return view('matka.admin.results', compact('markets', 'results', 'marketId', 'date'));
     }
 
     public function deleteResult(int $id)
     {
         MatkaResult::findOrFail($id)->delete();
         return back()->with('success', 'Chart result entry deleted.');
+    }
+
+    public function updateResult(Request $request, int $id)
+    {
+        $result = MatkaResult::findOrFail($id);
+        $data = $request->validate([
+            'open_patti' => 'nullable|regex:/^\d{3}$/',
+            'jodi' => 'nullable|regex:/^\d{2}$/',
+            'close_patti' => 'nullable|regex:/^\d{3}$/',
+            'slot_label' => 'nullable|string|max:30',
+        ], [
+            'open_patti.regex' => 'Open Patti must be 3 digits.',
+            'close_patti.regex' => 'Close Patti must be 3 digits.',
+            'jodi.regex' => 'Jodi must be 2 digits.',
+        ]);
+
+        $openPatti = !empty($data['open_patti']) ? preg_replace('/\D+/', '', $data['open_patti']) : null;
+        $closePatti = !empty($data['close_patti']) ? preg_replace('/\D+/', '', $data['close_patti']) : null;
+        $openAnk = $this->matkaService->calculateAnkFromPatti($openPatti);
+        $closeAnk = $this->matkaService->calculateAnkFromPatti($closePatti);
+        $jodi = !empty($data['jodi']) ? preg_replace('/\D+/', '', $data['jodi']) : (($openAnk !== null && $closeAnk !== null) ? $openAnk . $closeAnk : $result->jodi);
+
+        $result->update([
+            'open_patti' => $openPatti,
+            'open_ank' => $openAnk ?? ($jodi ? substr($jodi, 0, 1) : null),
+            'jodi' => $jodi,
+            'close_patti' => $closePatti,
+            'close_ank' => $closeAnk ?? ($jodi && strlen($jodi) >= 2 ? substr($jodi, 1, 1) : null),
+            'slot_label' => $data['slot_label'] ?? $result->slot_label,
+        ]);
+
+        return back()->with('success', 'Chart result updated.');
     }
 
     public function tips()
@@ -224,6 +287,11 @@ class MatkaAdminController extends Controller
 
     public function updateGoldenAnk(Request $request)
     {
+        $request->validate([
+            'digits' => ['required', 'regex:/^\s*\d\s*(,\s*\d\s*){3}$/'],
+        ], [
+            'digits.regex' => 'Golden Ank must be 4 single digits separated by commas (e.g. 2,3,6,1).',
+        ]);
         $digits = array_map('trim', explode(',', $request->input('digits', '2,3,6,1')));
         $tip = MatkaTip::firstOrNew(['tip_type' => 'golden_ank']);
         $tip->title = 'Today Golden Ank';
@@ -266,10 +334,15 @@ class MatkaAdminController extends Controller
     {
         $data = $request->validate([
             'market_id' => 'required|exists:matka_markets,id',
-            'open_ank' => 'required|string|max:5',
-            'open_patti' => 'required|string|max:10',
-            'close_ank' => 'required|string|max:5',
-            'close_patti' => 'required|string|max:10',
+            'open_ank' => 'required|regex:/^\d$/',
+            'open_patti' => 'required|regex:/^\d{3}$/',
+            'close_ank' => 'required|regex:/^\d$/',
+            'close_patti' => 'required|regex:/^\d{3}$/',
+        ], [
+            'open_ank.regex' => 'Open Ank must be a single digit (0-9).',
+            'close_ank.regex' => 'Close Ank must be a single digit (0-9).',
+            'open_patti.regex' => 'Open Patti must be 3 digits.',
+            'close_patti.regex' => 'Close Patti must be 3 digits.',
         ]);
         $market = MatkaMarket::findOrFail($data['market_id']);
 
@@ -320,16 +393,183 @@ class MatkaAdminController extends Controller
         return back()->with('success', "Daily Chart tip updated for {$market->name}.");
     }
 
+    public function updateSiteSettings(Request $request)
+    {
+        $data = $request->validate([
+            'site_name' => 'required|string|max:80',
+            'hero_word_left' => 'required|string|max:30',
+            'hero_word_right' => 'required|string|max:30',
+            'whatsapp_url' => 'required|url|max:255',
+            'telegram_url' => 'required|url|max:255',
+            'instagram_url' => 'nullable|url|max:255',
+            'youtube_url' => 'nullable|url|max:255',
+            'facebook_url' => 'nullable|url|max:255',
+            'support_email' => 'required|email|max:140',
+            'notice_text' => 'required|string|max:500',
+            'footer_text' => 'nullable|string|max:500',
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp,svg|max:2048',
+        ]);
+
+        $existing = MatkaTip::where('tip_type', 'site_settings')->first()?->payload ?? [];
+        $logoUrl = $existing['logo_url'] ?? null;
+
+        if ($request->hasFile('logo')) {
+            $dir = public_path('uploads/matka');
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+            $file = $request->file('logo');
+            $filename = 'logo-' . time() . '.' . $file->getClientOriginalExtension();
+            $file->move($dir, $filename);
+            $logoUrl = 'uploads/matka/' . $filename;
+        }
+
+        unset($data['logo']);
+        $data['logo_url'] = $logoUrl;
+
+        MatkaTip::updateOrCreate(
+            ['tip_type' => 'site_settings'],
+            [
+                'title' => 'Golden Morning Site Settings',
+                'tip_date' => Carbon::today(),
+                'payload' => $data,
+                'is_active' => true,
+            ]
+        );
+
+        return back()->with('success', 'Site Branding, Logo & Social Media links updated.');
+    }
+
+    public function storeFaq(Request $request)
+    {
+        $data = $request->validate([
+            'question' => 'required|string|max:240',
+            'answer' => 'required|string|max:1000',
+        ]);
+
+        MatkaTip::create([
+            'tip_type' => 'faq',
+            'title' => $data['question'],
+            'tip_date' => Carbon::today(),
+            'payload' => $data,
+            'is_active' => true,
+            'sort_order' => MatkaTip::where('tip_type', 'faq')->count() + 1,
+        ]);
+
+        return back()->with('success', 'FAQ added.');
+    }
+
+    public function updateWeeklyChart(Request $request)
+    {
+        $data = $request->validate([
+            'weekly_open' => 'required|string|max:60',
+            'weekly_close' => 'required|string|max:60',
+            'weekly_motor' => 'required|string|max:40',
+        ]);
+
+        $tip = MatkaTip::firstOrNew(['tip_type' => 'weekly_chart']);
+        $payload = $tip->payload ?? [];
+        $payload['weekly_open'] = $data['weekly_open'];
+        $payload['weekly_close'] = $data['weekly_close'];
+        $payload['weekly_motor'] = $data['weekly_motor'];
+
+        $tip->title = $tip->title ?: 'Weekly Matka Chart (Mon - Sat)';
+        $tip->tip_date = Carbon::today();
+        $tip->payload = $payload;
+        $tip->is_active = true;
+        $tip->save();
+
+        return back()->with('success', 'Weekly Chart header updated.');
+    }
+
+    public function updateVipPlans(Request $request)
+    {
+        $names = $request->input('name', []);
+        $prices = $request->input('price', []);
+        $descs = $request->input('desc', []);
+        $plans = [];
+        foreach ($names as $idx => $name) {
+            if (trim((string) $name) === '') {
+                continue;
+            }
+            $plans[] = [
+                'name' => trim((string) $name),
+                'price' => trim((string) ($prices[$idx] ?? '₹500')),
+                'desc' => trim((string) ($descs[$idx] ?? '')),
+            ];
+        }
+
+        MatkaTip::updateOrCreate(
+            ['tip_type' => 'vip_plans'],
+            [
+                'title' => 'VIP Membership Plans',
+                'tip_date' => Carbon::today(),
+                'payload' => ['plans' => $plans],
+                'is_active' => true,
+            ]
+        );
+
+        return back()->with('success', 'VIP Plans updated.');
+    }
+
+    public function updateMonthlyChart(Request $request)
+    {
+        $labels = $request->input('label', []);
+        $anks = $request->input('ank', []);
+        $jodis = $request->input('jodi', []);
+        $pattis = $request->input('patti', []);
+        $specials = [];
+        foreach ($labels as $idx => $label) {
+            if (trim((string) $label) === '') {
+                continue;
+            }
+            $specials[] = [
+                'label' => trim((string) $label),
+                'ank' => trim((string) ($anks[$idx] ?? '')),
+                'jodi' => trim((string) ($jodis[$idx] ?? '')),
+                'patti' => trim((string) ($pattis[$idx] ?? '')),
+            ];
+        }
+
+        MatkaTip::updateOrCreate(
+            ['tip_type' => 'monthly_chart'],
+            [
+                'title' => 'Golden Morning Monthly Special Report',
+                'tip_date' => Carbon::today(),
+                'payload' => ['specials' => $specials],
+                'is_active' => true,
+            ]
+        );
+
+        return back()->with('success', 'Monthly Special Report updated.');
+    }
+
     public function deleteTip(int $id)
     {
         MatkaTip::findOrFail($id)->delete();
         return back()->with('success', 'Tip deleted.');
     }
 
-    public function forum()
+    public function forum(Request $request)
     {
-        $posts = MatkaForumPost::with(['user', 'market'])->orderByDesc('created_at')->paginate(30);
-        return view('matka.admin.forum', compact('posts'));
+        $markets = MatkaMarket::orderBy('sort_order')->get();
+        $forumSlug = $request->query('forum_slug');
+        $marketId = $request->query('market_id');
+        $q = trim((string) $request->query('q', ''));
+
+        $query = MatkaForumPost::with(['user', 'market'])->orderByDesc('created_at');
+        if ($forumSlug) {
+            $query->where('forum_slug', $forumSlug);
+        }
+        if ($marketId) {
+            $query->where('market_id', (int) $marketId);
+        }
+        if ($q !== '') {
+            $query->where('content', 'like', "%{$q}%");
+        }
+        $posts = $query->paginate(25)->withQueryString();
+
+        return view('matka.admin.forum', compact('posts', 'markets', 'forumSlug', 'marketId', 'q'));
     }
 
     public function togglePinPost(int $id)
@@ -357,6 +597,8 @@ class MatkaAdminController extends Controller
         $markets = MatkaMarket::orderBy('sort_order')->get();
         $status = $request->query('status');
         $marketId = $request->query('market_id');
+        $date = $request->query('date');
+        $q = trim((string) $request->query('q', ''));
 
         $query = MatkaBet::with(['user', 'market'])->orderByDesc('created_at');
         if ($status) {
@@ -365,9 +607,20 @@ class MatkaAdminController extends Controller
         if ($marketId) {
             $query->where('market_id', (int) $marketId);
         }
-        $bets = $query->paginate(40)->withQueryString();
+        if ($date) {
+            $query->whereDate('bet_date', $date);
+        }
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('digit', 'like', "%{$q}%")
+                    ->orWhereHas('user', function ($uq) use ($q) {
+                        $uq->where('name', 'like', "%{$q}%")->orWhere('username', 'like', "%{$q}%");
+                    });
+            });
+        }
+        $bets = $query->paginate(30)->withQueryString();
 
-        return view('matka.admin.bets', compact('bets', 'markets', 'status', 'marketId'));
+        return view('matka.admin.bets', compact('bets', 'markets', 'status', 'marketId', 'date', 'q'));
     }
 
     public function cancelBet(int $id)
@@ -383,10 +636,38 @@ class MatkaAdminController extends Controller
         return back()->with('success', 'Bet cancelled and points refunded to user wallet.');
     }
 
+    public function settleSingleBet(Request $request, int $id)
+    {
+        $data = $request->validate(['outcome' => 'required|in:won,lost']);
+        DB::transaction(function () use ($id, $data) {
+            $bet = MatkaBet::where('id', $id)->where('status', 'pending')->lockForUpdate()->firstOrFail();
+            if ($data['outcome'] === 'won') {
+                $payout = (float) ($bet->potential_win > 0 ? $bet->potential_win : $bet->amount * 9.5);
+                $bet->update(['status' => 'won', 'win_amount' => $payout]);
+                if ($bet->user) {
+                    $bet->user->increment('coins', $payout);
+                }
+            } else {
+                $bet->update(['status' => 'lost', 'win_amount' => 0]);
+            }
+        });
+
+        return back()->with('success', "Bet marked as {$data['outcome']}.");
+    }
+
     public function users(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
+        $role = $request->query('role');
+        $status = $request->query('status');
+
         $query = User::orderByDesc('id');
+        if ($role) {
+            $query->where('role', $role);
+        }
+        if ($status) {
+            $query->where('status', $status);
+        }
         if ($q !== '') {
             $query->where(function ($sub) use ($q) {
                 $sub->where('name', 'like', "%{$q}%")
@@ -394,8 +675,8 @@ class MatkaAdminController extends Controller
                     ->orWhere('email', 'like', "%{$q}%");
             });
         }
-        $users = $query->paginate(30)->withQueryString();
-        return view('matka.admin.users', compact('users', 'q'));
+        $users = $query->paginate(25)->withQueryString();
+        return view('matka.admin.users', compact('users', 'q', 'role', 'status'));
     }
 
     public function adjustUserCoins(Request $request, int $id)
@@ -408,21 +689,111 @@ class MatkaAdminController extends Controller
         DB::transaction(function () use ($id, $data) {
             $user = User::where('id', $id)->lockForUpdate()->firstOrFail();
             $amt = (float) $data['amount'];
+            $before = (float) $user->coins;
             if ($data['action'] === 'add') {
                 $user->increment('coins', $amt);
+                $delta = (int) $amt;
+                $after = $before + $amt;
             } else {
-                $user->coins = max(0, (float) $user->coins - $amt);
+                $after = max(0, $before - $amt);
+                $delta = (int) ($after - $before);
+                $user->coins = $after;
                 $user->save();
             }
+
+            LudoLedgerTransaction::create([
+                'tx_uid' => 'TX-' . strtoupper(Str::random(10)),
+                'user_id' => $user->id,
+                'type' => 'admin_adjustment',
+                'points_delta' => $delta,
+                'balance_before' => (int) $before,
+                'balance_after' => (int) $after,
+                'status' => 'successful',
+                'description' => 'Admin wallet adjustment (' . $data['action'] . ' ₹' . $amt . ')',
+                'reason' => 'Admin manual adjustment',
+                'created_by_admin_id' => auth()->id(),
+            ]);
         });
 
         return back()->with('success', 'User wallet balance updated.');
     }
 
-    public function deposits()
+    public function updateUserRoleStatus(Request $request, int $id)
     {
-        $deposits = LudoUpiDeposit::with('user')->orderByDesc('created_at')->paginate(30);
-        return view('matka.admin.deposits', compact('deposits'));
+        $data = $request->validate([
+            'role' => 'required|in:user,moderator,admin,superadmin',
+            'status' => 'required|in:active,suspended',
+        ]);
+
+        $user = User::findOrFail($id);
+        $user->update([
+            'role' => $data['role'],
+            'status' => $data['status'],
+        ]);
+
+        return back()->with('success', "{$user->name} role & status updated.");
+    }
+
+    public function deleteUser(int $id)
+    {
+        if (auth()->id() === $id) {
+            return back()->withErrors(['user' => 'You cannot delete your own admin account.']);
+        }
+        User::findOrFail($id)->delete();
+        return back()->with('success', 'User deleted.');
+    }
+
+    public function deposits(Request $request)
+    {
+        $status = $request->query('status');
+        $q = trim((string) $request->query('q', ''));
+
+        $query = LudoUpiDeposit::with('user')->orderByDesc('created_at');
+        if ($status) {
+            $query->where('status', $status);
+        }
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('utr_number', 'like', "%{$q}%")
+                    ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$q}%")->orWhere('username', 'like', "%{$q}%"));
+            });
+        }
+        $deposits = $query->paginate(25)->withQueryString();
+
+        $paymentSettings = [
+            'upi_deposits_enabled' => LudoSetting::get('upi_deposits_enabled', 'on') === 'on',
+            'upi_id' => LudoSetting::get('upi_id', 'goldenmorning@upi'),
+            'upi_name' => LudoSetting::get('upi_name', 'Golden Morning Matka'),
+            'upi_min_deposit' => LudoSetting::get('upi_min_deposit', '100'),
+            'upi_max_deposit' => LudoSetting::get('upi_max_deposit', '50000'),
+            'min_withdrawal_amount' => LudoSetting::get('min_withdrawal_amount', '100'),
+            'max_withdrawal_amount' => LudoSetting::get('max_withdrawal_amount', '50000'),
+        ];
+
+        return view('matka.admin.deposits', compact('deposits', 'paymentSettings', 'status', 'q'));
+    }
+
+    public function updatePaymentSettings(Request $request)
+    {
+        $data = $request->validate([
+            'upi_id' => ['required', 'string', 'max:120', 'regex:/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/'],
+            'upi_name' => 'required|string|min:2|max:120',
+            'upi_min_deposit' => 'required|integer|min:10|max:100000',
+            'upi_max_deposit' => 'required|integer|gte:upi_min_deposit|max:500000',
+            'min_withdrawal_amount' => 'required|integer|min:10|max:100000',
+            'max_withdrawal_amount' => 'required|integer|gte:min_withdrawal_amount|max:500000',
+        ], [
+            'upi_id.regex' => 'Enter a valid UPI ID (e.g. goldenmorning@upi).',
+            'upi_max_deposit.gte' => 'Max Deposit must be greater than or equal to Min Deposit.',
+            'max_withdrawal_amount.gte' => 'Max Withdrawal must be greater than or equal to Min Withdrawal.',
+        ]);
+
+        LudoSetting::set('upi_deposits_enabled', $request->boolean('upi_deposits_enabled') ? 'on' : 'off');
+        foreach ($data as $k => $v) {
+            LudoSetting::set($k, (string) $v);
+        }
+
+        return back()->with('success', 'Payment & UPI settings updated successfully.');
     }
 
     public function approveDeposit(int $id)
@@ -435,7 +806,20 @@ class MatkaAdminController extends Controller
                 'approved_at' => now(),
             ]);
             if ($dep->user) {
+                $before = (float) $dep->user->coins;
                 $dep->user->increment('coins', (float) $dep->amount);
+                LudoLedgerTransaction::create([
+                    'tx_uid' => 'TX-' . strtoupper(Str::random(10)),
+                    'user_id' => $dep->user->id,
+                    'type' => 'admin_adjustment',
+                    'points_delta' => (int) $dep->amount,
+                    'balance_before' => (int) $before,
+                    'balance_after' => (int) ($before + (float) $dep->amount),
+                    'status' => 'successful',
+                    'description' => "UPI Deposit Approved (UTR: {$dep->utr_number})",
+                    'reason' => 'UPI Deposit Approved',
+                    'created_by_admin_id' => auth()->id(),
+                ]);
             }
         });
 
@@ -454,17 +838,33 @@ class MatkaAdminController extends Controller
         return back()->with('success', 'Deposit rejected.');
     }
 
-    public function withdrawals()
+    public function withdrawals(Request $request)
     {
-        $withdrawals = LudoWithdrawalRequest::with('user')->orderByDesc('created_at')->paginate(30);
-        return view('matka.admin.withdrawals', compact('withdrawals'));
+        $status = $request->query('status');
+        $q = trim((string) $request->query('q', ''));
+
+        $query = LudoWithdrawalRequest::with('user')->orderByDesc('created_at');
+        if ($status) {
+            $query->where('status', $status);
+        }
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('upi_id', 'like', "%{$q}%")
+                    ->orWhere('bank_account_number', 'like', "%{$q}%")
+                    ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$q}%")->orWhere('username', 'like', "%{$q}%"));
+            });
+        }
+        $withdrawals = $query->paginate(25)->withQueryString();
+
+        return view('matka.admin.withdrawals', compact('withdrawals', 'status', 'q'));
     }
 
-    public function approveWithdrawal(int $id)
+    public function approveWithdrawal(Request $request, int $id)
     {
         $wd = LudoWithdrawalRequest::where('id', $id)->where('status', 'pending')->firstOrFail();
         $wd->update([
             'status' => 'approved',
+            'admin_utr_reference' => $request->input('admin_utr_reference'),
             'processed_by' => auth()->id(),
             'processed_at' => now(),
         ]);
@@ -482,10 +882,64 @@ class MatkaAdminController extends Controller
                 'processed_at' => now(),
             ]);
             if ($wd->user) {
+                $before = (float) $wd->user->coins;
                 $wd->user->increment('coins', (float) $wd->amount);
+                LudoLedgerTransaction::create([
+                    'tx_uid' => 'TX-' . strtoupper(Str::random(10)),
+                    'user_id' => $wd->user->id,
+                    'type' => 'admin_adjustment',
+                    'points_delta' => (int) $wd->amount,
+                    'balance_before' => (int) $before,
+                    'balance_after' => (int) ($before + (float) $wd->amount),
+                    'status' => 'successful',
+                    'description' => "Withdrawal Rejected & Refunded ({$wd->withdrawal_uid})",
+                    'reason' => 'Withdrawal Rejected Refund',
+                    'created_by_admin_id' => auth()->id(),
+                ]);
             }
         });
 
         return back()->with('success', 'Withdrawal rejected and points refunded.');
+    }
+
+    public function settings()
+    {
+        $admin = auth()->user();
+        $siteCfg = MatkaTip::where('tip_type', 'site_settings')->first()?->payload ?? [];
+        $paymentSettings = [
+            'upi_deposits_enabled' => LudoSetting::get('upi_deposits_enabled', 'on') === 'on',
+            'upi_id' => LudoSetting::get('upi_id', 'goldenmorning@upi'),
+            'upi_name' => LudoSetting::get('upi_name', 'Golden Morning Matka'),
+            'upi_min_deposit' => LudoSetting::get('upi_min_deposit', '100'),
+            'upi_max_deposit' => LudoSetting::get('upi_max_deposit', '50000'),
+            'min_withdrawal_amount' => LudoSetting::get('min_withdrawal_amount', '100'),
+            'max_withdrawal_amount' => LudoSetting::get('max_withdrawal_amount', '50000'),
+        ];
+
+        return view('matka.admin.settings', compact('admin', 'siteCfg', 'paymentSettings'));
+    }
+
+    public function updateAdminPassword(Request $request)
+    {
+        $admin = auth()->user();
+        $data = $request->validate([
+            'name' => 'required|string|max:120',
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:6|confirmed',
+        ], [
+            'password.confirmed' => 'New password and confirmation do not match.',
+            'password.min' => 'New password must be at least 6 characters.',
+        ]);
+
+        if (!Hash::check($data['current_password'], $admin->password)) {
+            return back()->withErrors(['current_password' => 'Current password is incorrect.']);
+        }
+
+        $admin->update([
+            'name' => $data['name'],
+            'password' => Hash::make($data['password']),
+        ]);
+
+        return back()->with('success', 'Admin profile & password updated successfully.');
     }
 }

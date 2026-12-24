@@ -3,7 +3,7 @@
 @section('title', 'Admin Dashboard — Golden Morning')
 
 @section('content')
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px;">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:16px;">
     <div class="card" style="margin-bottom:0;"><div style="font-size:12px;color:#aaa;">Active Markets</div><div style="font-size:22px;font-weight:800;color:#f8d866;">{{ $stats['active_markets'] }} / {{ $stats['total_markets'] }}</div></div>
     <div class="card" style="margin-bottom:0;"><div style="font-size:12px;color:#aaa;">Today Results</div><div style="font-size:22px;font-weight:800;color:#86efac;">{{ $stats['today_results'] }}</div></div>
     <div class="card" style="margin-bottom:0;"><div style="font-size:12px;color:#aaa;">Pending Bets</div><div style="font-size:22px;font-weight:800;color:#f8d866;">{{ $stats['pending_bets'] }}</div></div>
@@ -57,7 +57,7 @@
     </form>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;">
     <div class="card" style="overflow-x:auto;">
         <div class="card-title">
             <span>📅 Today's Declared Results</span>

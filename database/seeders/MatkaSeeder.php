@@ -15,6 +15,9 @@ class MatkaSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->seedDefaultUsers();
+        $this->call(MatkaDynamicContentSeeder::class);
+
         if (MatkaMarket::count() > 0) {
             return;
         }
@@ -318,6 +321,65 @@ class MatkaSeeder extends Seeder
                 'is_pinned' => $fs[8],
                 'is_approved' => true,
             ]);
+        }
+
+        $this->call(MatkaDynamicContentSeeder::class);
+    }
+
+    private function seedDefaultUsers(): void
+    {
+        $accounts = [
+            [
+                'email' => 'admin@goldenmorning.in',
+                'name' => 'Golden Morning Super Admin',
+                'username' => 'gmadmin',
+                'phone' => '9999900001',
+                'password' => 'Admin@12345',
+                'role' => 'superadmin',
+                'coins' => 50000,
+            ],
+            [
+                'email' => 'moderator@goldenmorning.in',
+                'name' => 'Golden Morning Moderator',
+                'username' => 'gmmoderator',
+                'phone' => '9999900002',
+                'password' => 'Mod@12345',
+                'role' => 'moderator',
+                'coins' => 10000,
+            ],
+            [
+                'email' => 'player@goldenmorning.in',
+                'name' => 'Demo Customer',
+                'username' => 'demoplayer',
+                'phone' => '9999900003',
+                'password' => 'Player@12345',
+                'role' => 'user',
+                'coins' => 10000,
+            ],
+            [
+                'email' => 'vip@goldenmorning.in',
+                'name' => 'VIP Customer',
+                'username' => 'vipplayer',
+                'phone' => '9999900004',
+                'password' => 'Vip@12345',
+                'role' => 'user',
+                'coins' => 25000,
+            ],
+        ];
+
+        foreach ($accounts as $acc) {
+            User::updateOrCreate(
+                ['email' => $acc['email']],
+                [
+                    'name' => $acc['name'],
+                    'username' => $acc['username'],
+                    'phone' => $acc['phone'],
+                    'password' => Hash::make($acc['password']),
+                    'role' => $acc['role'],
+                    'status' => 'active',
+                    'coins' => $acc['coins'],
+                ]
+            );
         }
     }
 }

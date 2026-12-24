@@ -26,7 +26,20 @@
 </div>
 
 <div class="card" style="overflow-x:auto;">
-    <div class="card-title"><span>📋 All Markets ({{ $markets->count() }})</span></div>
+    <div class="card-title">
+        <span>📋 All Markets ({{ $markets->total() }})</span>
+        <form method="GET" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" name="q" value="{{ $q }}" placeholder="Search market...">
+            <select name="category" onchange="this.form.submit()">
+                <option value="">All Categories</option>
+                <option value="mumbai" @selected($category === 'mumbai')>Mumbai Side</option>
+                <option value="delhi" @selected($category === 'delhi')>Delhi Side</option>
+                <option value="starline" @selected($category === 'starline')>Star Line</option>
+            </select>
+            <button type="submit" class="btn">Filter</button>
+            @if($q || $category)<a href="{{ url('/admin/matka/markets') }}" class="btn-outline">Reset</a>@endif
+        </form>
+    </div>
     <table>
         <thead>
             <tr><th>Order</th><th>Name</th><th>Category</th><th>Timing</th><th>Schedule</th><th>Ank</th><th>Result</th><th>Status</th><th>Actions</th></tr>
@@ -54,7 +67,7 @@
                         @csrf
                         <button type="submit" class="btn" style="padding:5px 10px;font-size:12px;">{{ $m->is_active ? 'Hide' : 'Show' }}</button>
                     </form>
-                    <form method="POST" action="{{ url('/admin/matka/markets/' . $m->id) }}" onsubmit="return confirm('Delete {{ $m->name }}?')">
+                    <form method="POST" action="{{ url('/admin/matka/markets/' . $m->id) }}" onsubmit="return admConfirmSubmit(this, 'Delete market {{ $m->name }} and its chart history?')">
                         @csrf @method('DELETE')
                         <button type="submit" class="btn-red">Delete</button>
                     </form>
@@ -63,31 +76,53 @@
             @endforeach
         </tbody>
     </table>
+    {{ $markets->links() }}
 </div>
 
 <!-- Edit Market Modal -->
-<div id="editMarketModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:999;align-items:center;justify-content:center;padding:16px;">
-    <div class="card" style="max-width:480px;width:100%;margin-bottom:0;">
+<div id="editMarketModal" class="adm-modal-backdrop" onclick="if(event.target===this) closeEditModal()">
+    <div class="adm-modal-box">
         <div class="card-title">
             <span>✏️ Edit Market</span>
             <button type="button" onclick="closeEditModal()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">✕</button>
         </div>
         <form id="editMarketForm" method="POST" style="display:grid;gap:10px;">
             @csrf
-            <input type="text" name="name" id="em_name" required placeholder="Market Name">
-            <select name="category" id="em_category">
-                <option value="mumbai">Mumbai Side</option>
-                <option value="delhi">Delhi Side</option>
-                <option value="starline">Star Line</option>
-            </select>
+            <div>
+                <label style="display:block;font-size:11.5px;color:#ccc;margin-bottom:3px;">Market Name</label>
+                <input type="text" name="name" id="em_name" required style="width:100%;">
+            </div>
+            <div>
+                <label style="display:block;font-size:11.5px;color:#ccc;margin-bottom:3px;">Category</label>
+                <select name="category" id="em_category" style="width:100%;">
+                    <option value="mumbai">Mumbai Side</option>
+                    <option value="delhi">Delhi Side</option>
+                    <option value="starline">Star Line</option>
+                </select>
+            </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <input type="text" name="open_time" id="em_open" placeholder="Open Time">
-                <input type="text" name="close_time" id="em_close" placeholder="Close Time">
+                <div>
+                    <label style="display:block;font-size:11.5px;color:#ccc;margin-bottom:3px;">Open Time</label>
+                    <input type="text" name="open_time" id="em_open" style="width:100%;">
+                </div>
+                <div>
+                    <label style="display:block;font-size:11.5px;color:#ccc;margin-bottom:3px;">Close Time</label>
+                    <input type="text" name="close_time" id="em_close" style="width:100%;">
+                </div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-                <input type="text" name="schedule" id="em_schedule" placeholder="Schedule" required>
-                <input type="text" name="final_ank" id="em_ank" placeholder="Final Ank">
-                <input type="number" name="sort_order" id="em_order" placeholder="Order">
+                <div>
+                    <label style="display:block;font-size:11.5px;color:#ccc;margin-bottom:3px;">Schedule</label>
+                    <input type="text" name="schedule" id="em_schedule" required style="width:100%;">
+                </div>
+                <div>
+                    <label style="display:block;font-size:11.5px;color:#ccc;margin-bottom:3px;">Final Ank</label>
+                    <input type="text" name="final_ank" id="em_ank" style="width:100%;">
+                </div>
+                <div>
+                    <label style="display:block;font-size:11.5px;color:#ccc;margin-bottom:3px;">Sort Order</label>
+                    <input type="number" name="sort_order" id="em_order" style="width:100%;">
+                </div>
             </div>
             <div style="display:flex;gap:16px;font-size:13px;">
                 <label><input type="checkbox" name="is_highlighted" id="em_highlight" value="1"> Highlighted</label>
@@ -110,10 +145,10 @@
         document.getElementById('em_order').value = m.sort_order || 0;
         document.getElementById('em_highlight').checked = !!m.is_highlighted;
         document.getElementById('em_live').checked = !!m.is_live;
-        document.getElementById('editMarketModal').style.display = 'flex';
+        document.getElementById('editMarketModal').classList.add('open');
     }
     function closeEditModal() {
-        document.getElementById('editMarketModal').style.display = 'none';
+        document.getElementById('editMarketModal').classList.remove('open');
     }
 </script>
 @endsection

@@ -47,12 +47,15 @@ class MatkaService
             ->pluck('total', 'digit')
             ->toArray();
 
+        $totalReal = array_sum($todayBets);
         $totalWeight = 0;
         foreach ($digits as $d) {
-            $seed = crc32("{$marketId}-{$session}-{$d}-{$bucket}");
-            $base = 5 + ($seed % 16);
-            $betBoost = isset($todayBets[$d]) ? min(25, (int) floor($todayBets[$d] / 100)) : 0;
-            $w = $base + $betBoost;
+            if ($totalReal > 0) {
+                $w = (float) ($todayBets[$d] ?? 0);
+            } else {
+                $seed = crc32("{$marketId}-{$session}-{$d}-{$bucket}");
+                $w = 5 + ($seed % 16);
+            }
             $weights[$d] = $w;
             $totalWeight += $w;
         }

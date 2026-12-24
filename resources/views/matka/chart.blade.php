@@ -19,6 +19,14 @@
     .patti-col { font-size: 10px; color: var(--text-muted); line-height: 1.1; }
     .jodi-col { font-size: 15px; font-weight: 800; color: #fff; }
     .jodi-red { color: #ef4444; }
+    #chartTableWrap { -webkit-overflow-scrolling: touch; }
+    @media (max-width: 640px) {
+        .chart-tab { padding: 6px 12px; font-size: 12px; }
+        .panel-table { font-size: 11px; }
+        .panel-table th, .panel-table td { padding: 4px 2px; }
+        .jodi-col { font-size: 13px; }
+        .patti-col { font-size: 9px; }
+    }
 </style>
 @endpush
 

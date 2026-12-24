@@ -22,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Paginator::useBootstrapFive();
+        Paginator::defaultView('matka.partials.pagination');
 
         \Illuminate\Support\Facades\Blade::directive('versionedAsset', function ($expression) {
             return "<?php echo \\App\\Helpers\\CacheBuster::asset({$expression}); ?>";

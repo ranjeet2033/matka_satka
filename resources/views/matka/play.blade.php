@@ -34,6 +34,12 @@
         background: #181822; border: 1px solid rgba(212,175,55,0.25); padding: 8px 10px;
         border-radius: 8px; margin-bottom: 6px; font-size: 12.5px;
     }
+    @media (max-width: 640px) {
+        .gt-btn { padding: 6px 9px; font-size: 11px; flex: 1 1 auto; text-align: center; }
+        .digit-grid { gap: 6px; }
+        .digit-chip { padding: 9px 2px; font-size: 14px; }
+        #selectedMarketResult { font-size: 1rem !important; }
+    }
 </style>
 @endpush
 
@@ -191,7 +197,16 @@
 
     @auth
     <div class="gm-card" style="margin-top:16px;">
-        <div class="gm-section-header">🕒 My Recent Matka Bets</div>
+        <div class="gm-section-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span>🕒 My Recent Matka Bets</span>
+            <select id="myBetFilter" onchange="filterMyBets()" style="padding:4px 10px;background:#111;color:#f8d866;border:1px solid rgba(255,255,255,0.2);border-radius:6px;font-size:12px;">
+                <option value="all">All Status</option>
+                <option value="PENDING">Pending</option>
+                <option value="WON">Won</option>
+                <option value="LOST">Lost</option>
+                <option value="CANCELLED">Cancelled</option>
+            </select>
+        </div>
         <div class="gm-section-body" style="overflow-x:auto;">
             <table style="width:100%;border-collapse:collapse;font-size:13px;" id="myBetsTable">
                 <thead>
@@ -216,7 +231,7 @@
                         <td style="padding:8px;color:#86efac;">₹{{ number_format((float) $bet->win_amount, 0) }}</td>
                         <td style="padding:8px;">
                             @if($bet->status === 'pending')
-                            <form method="POST" action="{{ url('/play/bet/' . $bet->id . '/cancel') }}" onsubmit="return confirm('Cancel bet & refund points?')">
+                            <form method="POST" action="{{ url('/play/bet/' . $bet->id . '/cancel') }}" onsubmit="return gmConfirmSubmit(this, 'Cancel this bet and refund ₹{{ $bet->amount }} to your wallet?')">
                                 @csrf
                                 <button type="submit" class="btn-red" style="padding:4px 10px;font-size:11px;">Cancel</button>
                             </form>
@@ -263,6 +278,7 @@
         else if (type.includes('sangam')) sess.value = 'sangam';
         else if (sess.value === 'jodi' || sess.value === 'sangam') sess.value = 'open';
 
+        document.getElementById('digitInput').value = '';
         renderQuickPicker();
         updatePayoutPreview();
     }
@@ -275,8 +291,13 @@
             wrap.innerHTML = `<div class="digit-grid">${[0,1,2,3,4,5,6,7,8,9].map(d => `<button type="button" class="digit-chip" onclick="pickDigit('${d}')">${d}</button>`).join('')}</div>`;
         } else if (currentGameType === 'jodi') {
             input.placeholder = '00 - 99 (e.g. 57)';
-            const samples = ['05','12','27','36','48','53','57','64','73','85','91','00','11','55','77'];
-            wrap.innerHTML = `<div class="digit-grid">${samples.map(d => `<button type="button" class="digit-chip" onclick="pickDigit('${d}')">${d}</button>`).join('')}</div>`;
+            const allJodis = Array.from({length: 100}, (_, i) => String(i).padStart(2, '0'));
+            wrap.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <span style="font-size:12px;color:var(--text-muted);">Tap any Jodi (00 - 99):</span>
+                    <button type="button" class="btn-outline-gold" style="padding:3px 8px;font-size:11px;" onclick="document.getElementById('fullJodiGrid').style.maxHeight = document.getElementById('fullJodiGrid').style.maxHeight === 'none' ? '145px' : 'none'">Expand All 00-99 ▾</button>
+                </div>
+                <div id="fullJodiGrid" class="digit-grid" style="max-height:145px;overflow-y:auto;">${allJodis.map(d => `<button type="button" class="digit-chip" onclick="pickDigit('${d}')">${d}</button>`).join('')}</div>`;
         } else if (currentGameType === 'single_patti') {
             input.placeholder = '3-digit Single Patti (e.g. 160)';
             wrap.innerHTML = `<div class="digit-grid">${popularSinglePattis.map(d => `<button type="button" class="digit-chip" onclick="pickDigit('${d}')">${d}</button>`).join('')}</div>`;
@@ -316,8 +337,8 @@
         const amount = parseFloat(document.getElementById('amountInput').value || 0);
         const session = document.getElementById('sessionSelect').value;
 
-        if (!digit) return alert('Please select or enter a number.');
-        if (amount < 10) return alert('Minimum bet amount is ₹10.');
+        if (!digit) return gmToast('Please select or enter a number.', true);
+        if (amount < 10) return gmToast('Minimum bet amount is ₹10.', true);
 
         const mult = payouts[currentGameType] || 9.5;
         betSlip.push({
@@ -371,7 +392,7 @@
     }
 
     async function submitSlip() {
-        if (betSlip.length === 0) return alert('Your bet slip is empty.');
+        if (betSlip.length === 0) return gmToast('Your bet slip is empty.', true);
         const btn = document.getElementById('submitSlipBtn');
         btn.disabled = true;
         btn.textContent = 'Placing Bets...';
@@ -387,19 +408,32 @@
             });
             const data = await res.json();
             if (!res.ok || !data.ok) {
-                alert(data.message || 'Failed to place bet.');
+                gmToast(data.message || 'Failed to place bet.', true);
                 return;
             }
-            alert(data.message);
+            gmToast(data.message);
+            if (typeof data.balance !== 'undefined') {
+                const balEl = document.getElementById('playWalletBalance');
+                if (balEl) balEl.textContent = '₹' + Math.round(Number(data.balance)).toLocaleString();
+            }
             betSlip = [];
             renderSlip();
-            window.location.reload();
+            setTimeout(() => window.location.reload(), 650);
         } catch (e) {
-            alert('Network error placing bets.');
+            gmToast('Network error placing bets.', true);
         } finally {
             btn.disabled = false;
             btn.textContent = 'Submit All Bets →';
         }
+    }
+
+    function filterMyBets() {
+        const status = document.getElementById('myBetFilter').value;
+        document.querySelectorAll('#myBetsTable tbody tr').forEach(row => {
+            if (row.cells.length < 5) return;
+            const rowStatus = (row.cells[4].textContent || '').trim();
+            row.style.display = (status === 'all' || rowStatus === status) ? '' : 'none';
+        });
     }
 
     @auth

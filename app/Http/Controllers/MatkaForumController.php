@@ -21,9 +21,10 @@ class MatkaForumController extends Controller
         }
 
         $marketFilter = $request->query('market_id');
+        $q = trim((string) $request->query('q', ''));
         $markets = MatkaMarket::where('is_active', true)->orderBy('sort_order')->get();
 
-        $postsQuery = MatkaForumPost::with(['user', 'market'])
+        $postsQuery = MatkaForumPost::with(['user', 'market', 'parent.user'])
             ->where('forum_slug', $slug)
             ->where('is_approved', true)
             ->orderByDesc('is_pinned')
@@ -32,12 +33,19 @@ class MatkaForumController extends Controller
         if ($marketFilter) {
             $postsQuery->where('market_id', (int) $marketFilter);
         }
+        if ($q !== '') {
+            $postsQuery->where(function ($sub) use ($q) {
+                $sub->where('content', 'like', "%{$q}%")
+                    ->orWhere('title', 'like', "%{$q}%")
+                    ->orWhere('jodi', 'like', "%{$q}%");
+            });
+        }
 
         $posts = $postsQuery->paginate(20)->withQueryString();
         $forumTitle = self::FORUMS[$slug];
         $forums = self::FORUMS;
 
-        return view('matka.forum', compact('slug', 'forumTitle', 'forums', 'markets', 'posts', 'marketFilter'));
+        return view('matka.forum', compact('slug', 'forumTitle', 'forums', 'markets', 'posts', 'marketFilter', 'q'));
     }
 
     public function store(Request $request, string $slug)
@@ -48,6 +56,7 @@ class MatkaForumController extends Controller
 
         $data = $request->validate([
             'market_id' => 'nullable|exists:matka_markets,id',
+            'parent_id' => 'nullable|exists:matka_forum_posts,id',
             'title' => 'nullable|string|max:140',
             'open_ank' => 'nullable|string|max:20',
             'jodi' => 'nullable|string|max:40',
@@ -59,6 +68,7 @@ class MatkaForumController extends Controller
             'user_id' => auth()->id(),
             'forum_slug' => $slug,
             'market_id' => $data['market_id'] ?? null,
+            'parent_id' => $data['parent_id'] ?? null,
             'title' => $data['title'] ?? null,
             'open_ank' => $data['open_ank'] ?? null,
             'jodi' => $data['jodi'] ?? null,
@@ -68,6 +78,17 @@ class MatkaForumController extends Controller
         ]);
 
         return back()->with('success', 'आपकी गेसिंग पोस्ट सफलतापूर्वक पब्लिश हो गई है! (Guessing post published!)');
+    }
+
+    public function destroy(int $id)
+    {
+        $post = MatkaForumPost::findOrFail($id);
+        $isAdmin = in_array(auth()->user()->role ?? 'user', ['admin', 'superadmin', 'moderator'], true);
+        if ($post->user_id !== auth()->id() && !$isAdmin) {
+            abort(403);
+        }
+        $post->delete();
+        return back()->with('success', 'Guessing post deleted.');
     }
 
     public function like(int $id)

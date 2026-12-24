@@ -56,6 +56,9 @@ class MatkaController extends Controller
         $dailyCharts = $tips->get('daily_chart') ?? collect();
         $weeklyChart = $tips->get('weekly_chart')?->first();
         $monthlyChart = $tips->get('monthly_chart')?->first();
+        $siteSettings = $tips->get('site_settings')?->first()?->payload ?? [];
+        $vipPlans = $tips->get('vip_plans')?->first()?->payload['plans'] ?? [];
+        $faqs = $tips->get('faq') ?? collect();
 
         $defaultLoadMarket = $mumbaiMarkets->firstWhere('slug', 'main-bazar') ?? $mumbaiMarkets->first();
         $initialLoad = $defaultLoadMarket
@@ -89,7 +92,10 @@ class MatkaController extends Controller
             'monthlyChart',
             'defaultLoadMarket',
             'initialLoad',
-            'marketStats'
+            'marketStats',
+            'siteSettings',
+            'vipPlans',
+            'faqs'
         ));
     }
 
@@ -182,8 +188,33 @@ class MatkaController extends Controller
             'subtitle' => 'Golden Morning Matka Information',
         ];
 
-        $markets = MatkaMarket::where('is_active', true)->orderBy('sort_order')->take(12)->get();
+        $markets = MatkaMarket::where('is_active', true)->orderBy('sort_order')->get();
+        $siteSettings = MatkaTip::where('tip_type', 'site_settings')->first()?->payload ?? [];
+        $vipPlans = MatkaTip::where('tip_type', 'vip_plans')->first()?->payload['plans'] ?? [];
+        $payouts = MatkaService::GAME_PAYOUTS;
 
-        return view('matka.page', compact('slug', 'pageData', 'markets'));
+        $pageMarkets = match ($slug) {
+            'kalyan-matka' => $markets->filter(fn ($m) => str_contains($m->slug, 'kalyan')),
+            'satta-king' => $markets->where('category', 'delhi'),
+            'milan-matka' => $markets->filter(fn ($m) => str_contains($m->slug, 'milan')),
+            'madhur-matka' => $markets->filter(fn ($m) => str_contains($m->slug, 'madhur')),
+            'bhootnath-matka' => $markets->filter(fn ($m) => str_contains($m->slug, 'bhootnath')),
+            default => $markets->take(12),
+        };
+
+        $activeVip = null;
+        $vipLeakTips = collect();
+        if (in_array($slug, ['membership', 'vip-membership'], true) && auth()->check()) {
+            $sub = MatkaTip::where('tip_type', 'vip_subscription')
+                ->where('title', 'user_' . auth()->id())
+                ->where('is_active', true)
+                ->first();
+            if ($sub && !empty($sub->payload['expires_at']) && now()->lt($sub->payload['expires_at'])) {
+                $activeVip = $sub->payload;
+                $vipLeakTips = MatkaTip::where('tip_type', 'leak_prediction')->where('is_active', true)->get();
+            }
+        }
+
+        return view('matka.page', compact('slug', 'pageData', 'markets', 'pageMarkets', 'siteSettings', 'vipPlans', 'payouts', 'activeVip', 'vipLeakTips'));
     }
 }

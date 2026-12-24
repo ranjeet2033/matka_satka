@@ -7,6 +7,7 @@
     <title>@yield('title', 'GOLDEN MORNING — Live Matka Results, Charts & Guessing')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         :root {
             --bg-main: #070709;
@@ -288,18 +289,96 @@
             margin-bottom: 14px;
             font-size: 14px;
         }
+
+        /* Mobile Bottom Nav */
+        .gm-mobile-bottom-nav {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 950;
+            background: rgba(10, 10, 14, 0.98);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid var(--border-gold);
+            padding: 6px 4px;
+            justify-content: space-around;
+            align-items: center;
+        }
+        .gm-mbn-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            color: var(--text-muted) !important;
+            font-size: 10.5px;
+            font-weight: 700;
+            text-decoration: none !important;
+            padding: 4px 8px;
+            border-radius: 8px;
+        }
+        .gm-mbn-item.active { color: var(--gold-1) !important; background: rgba(212, 175, 55, 0.12); }
+        .gm-mbn-item span:first-child { font-size: 16px; }
+
+        @media (max-width: 768px) {
+            .gm-navbar { padding: 8px 10px; }
+            .gm-brand { font-size: 0.88rem; letter-spacing: 0.03em; }
+            .gm-nav-left { gap: 8px; }
+            .gm-hamburger { width: 34px; height: 34px; font-size: 18px; }
+            .gm-nav-right { gap: 6px; }
+            .lang-btn { padding: 4px 7px; font-size: 11px; }
+            .btn-gold, .btn-outline-gold { padding: 6px 10px; font-size: 12px; }
+            .gm-container { padding: 10px 8px 84px; }
+            .gm-section-header { font-size: 0.92rem; padding: 9px 10px; }
+            .gm-section-body { padding: 10px; }
+            .gm-mobile-bottom-nav { display: flex; }
+            .fab-left, .fab-right { bottom: 68px; }
+            .fab-circle { width: 38px; height: 38px; font-size: 15px; }
+            .fab-refresh { padding: 6px 10px; font-size: 11px; }
+            .gm-footer { padding: 24px 12px 90px; }
+        }
+        @media (max-width: 420px) {
+            .gm-brand span:last-child { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .gm-nav-right .hide-xs { display: none; }
+        }
+
+        /* Reusable Modal & Toast */
+        .gm-modal-backdrop {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+            backdrop-filter: blur(4px); z-index: 2000; align-items: center; justify-content: center; padding: 16px;
+        }
+        .gm-modal-backdrop.open { display: flex; }
+        .gm-modal-box {
+            background: #121218; border: 1px solid var(--gold-2); border-radius: 14px;
+            max-width: 420px; width: 100%; padding: 18px; box-shadow: 0 12px 40px rgba(0,0,0,0.75);
+        }
+        .gm-toast {
+            position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 2500;
+            background: #16161f; border: 1px solid var(--gold-1); color: #fff; padding: 10px 18px;
+            border-radius: 999px; font-size: 13px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+            display: none; max-width: 92vw; text-align: center;
+        }
     </style>
     @stack('styles')
 </head>
 <body>
+@php
+    $gmSiteSettings = \App\Models\MatkaTip::where('tip_type', 'site_settings')->first()?->payload ?? [];
+    $gmSiteName = $gmSiteSettings['site_name'] ?? 'GOLDEN MORNING';
+    $gmLogoUrl = !empty($gmSiteSettings['logo_url']) ? asset($gmSiteSettings['logo_url']) : null;
+@endphp
 
 <!-- Sticky Top Navbar -->
 <header class="gm-navbar">
     <div class="gm-nav-left">
-        <button class="gm-hamburger" id="openDrawerBtn" aria-label="Menu">☰</button>
+        <button class="gm-hamburger" id="openDrawerBtn" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
         <a href="{{ url('/') }}" class="gm-brand">
-            <span>👑</span>
-            <span>GOLDEN MORNING</span>
+            @if($gmLogoUrl)
+                <img src="{{ $gmLogoUrl }}" alt="{{ $gmSiteName }}" style="width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid var(--gold-2);">
+            @else
+                <i class="fa-solid fa-crown"></i>
+            @endif
+            <span>{{ $gmSiteName }}</span>
         </a>
     </div>
     <div class="gm-nav-right">
@@ -308,14 +387,14 @@
             <button type="button" class="lang-btn" onclick="setLang('hi', this)">हिंदी</button>
         </div>
         @auth
-            <a href="{{ url('/wallet') }}" class="btn-outline-gold">💰 ₹{{ number_format((float) auth()->user()->coins, 0) }}</a>
-            <a href="{{ url('/play') }}" class="btn-gold">Play Matka</a>
+            <a href="{{ url('/wallet') }}" class="btn-outline-gold"><i class="fa-solid fa-wallet"></i> ₹{{ number_format((float) auth()->user()->coins, 0) }}</a>
+            <a href="{{ url('/play') }}" class="btn-gold hide-xs"><i class="fa-solid fa-gamepad"></i> Play Matka</a>
             @if(in_array(auth()->user()->role, ['admin', 'superadmin', 'moderator', 'support_staff']))
-                <a href="{{ url('/admin/matka/dashboard') }}" class="btn-outline-gold">Admin</a>
+                <a href="{{ url('/admin/matka/dashboard') }}" class="btn-outline-gold hide-xs"><i class="fa-solid fa-shield-halved"></i> Admin</a>
             @endif
         @else
             <a href="{{ url('/showlogin') }}" class="btn-outline-gold" data-en="Sign In" data-hi="लॉगिन">Sign In</a>
-            <a href="{{ url('/showregister') }}" class="btn-gold" data-en="Sign Up" data-hi="रजिस्टर">Sign Up</a>
+            <a href="{{ url('/showregister') }}" class="btn-gold hide-xs" data-en="Sign Up" data-hi="रजिस्टर">Sign Up</a>
         @endauth
     </div>
 </header>
@@ -338,12 +417,12 @@
         @endauth
     </div>
 
-    <a href="{{ url('/') }}" class="drawer-link">🏠 Home</a>
-    <a href="{{ url('/play') }}" class="drawer-link">🎮 Play Online Matka</a>
-    <a href="{{ url('/wallet') }}" class="drawer-link">💰 Wallet & Points</a>
+    <a href="{{ url('/') }}" class="drawer-link"><span><i class="fa-solid fa-house"></i> &nbsp;Home</span></a>
+    <a href="{{ url('/play') }}" class="drawer-link"><span><i class="fa-solid fa-gamepad"></i> &nbsp;Play Online Matka</span></a>
+    <a href="{{ url('/wallet') }}" class="drawer-link"><span><i class="fa-solid fa-wallet"></i> &nbsp;Wallet &amp; Points</span></a>
 
     <button type="button" class="drawer-link" style="width:100%;background:none;border:none;cursor:pointer;" onclick="toggleSub('pagesSub')">
-        <span>📄 Matka Pages</span><span>▾</span>
+        <span><i class="fa-solid fa-file-lines"></i> &nbsp;Matka Pages</span><i class="fa-solid fa-chevron-down"></i>
     </button>
     <div class="drawer-sub" id="pagesSub">
         <a href="{{ url('/page/kalyan-matka') }}">Kalyan Matka</a>
@@ -357,7 +436,7 @@
     </div>
 
     <button type="button" class="drawer-link" style="width:100%;background:none;border:none;cursor:pointer;" onclick="toggleSub('forumSub')">
-        <span>💬 Guessing Forum</span><span>▾</span>
+        <span><i class="fa-solid fa-comments"></i> &nbsp;Guessing Forum</span><i class="fa-solid fa-chevron-down"></i>
     </button>
     <div class="drawer-sub" id="forumSub">
         <a href="{{ url('/forum/satta-matka-guessing-forum') }}">Satta Matka Guessing Forum</a>
@@ -365,10 +444,10 @@
         <a href="{{ url('/forum/experts-guessing-forum') }}">Experts Guessing Forum</a>
     </div>
 
-    <a href="{{ url('/membership') }}" class="drawer-link">💎 VIP Membership</a>
-    <a href="{{ url('/advertisement') }}" class="drawer-link">📢 Advertisement</a>
-    <a href="{{ url('/contact') }}" class="drawer-link">📞 Contact</a>
-    <a href="{{ url('/about') }}" class="drawer-link">ℹ️ About</a>
+    <a href="{{ url('/membership') }}" class="drawer-link"><span><i class="fa-solid fa-gem"></i> &nbsp;VIP Membership</span></a>
+    <a href="{{ url('/advertisement') }}" class="drawer-link"><span><i class="fa-solid fa-bullhorn"></i> &nbsp;Advertisement</span></a>
+    <a href="{{ url('/contact') }}" class="drawer-link"><span><i class="fa-solid fa-phone"></i> &nbsp;Contact</span></a>
+    <a href="{{ url('/about') }}" class="drawer-link"><span><i class="fa-solid fa-circle-info"></i> &nbsp;About</span></a>
 </aside>
 
 <!-- Main Content -->
@@ -376,6 +455,11 @@
     @if(session('success'))
         <div class="gm-container" style="padding-bottom:0;">
             <div class="alert-success">{{ session('success') }}</div>
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="gm-container" style="padding-bottom:0;">
+            <div class="alert-error">{{ session('error') }}</div>
         </div>
     @endif
     @if($errors->any())
@@ -389,33 +473,94 @@
 
 <!-- Floating Controls -->
 <div class="fab-left">
-    <a href="https://wa.me/919999999999" target="_blank" class="fab-circle" style="background:#25D366;" title="WhatsApp">💬</a>
-    <a href="https://t.me/goldenmorningmatka" target="_blank" class="fab-circle" style="background:#0088cc;" title="Telegram">✈️</a>
+    <a href="{{ $gmSiteSettings['whatsapp_url'] ?? 'https://wa.me/919999999999' }}" target="_blank" class="fab-circle" style="background:#25D366;" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+    <a href="{{ $gmSiteSettings['telegram_url'] ?? 'https://t.me/goldenmorningmatka' }}" target="_blank" class="fab-circle" style="background:#0088cc;" title="Telegram"><i class="fa-brands fa-telegram"></i></a>
 </div>
 
 <div class="fab-right">
-    <button type="button" class="fab-refresh" onclick="refreshLiveResults(this)">REFRESH ⟳</button>
-    <button type="button" class="fab-circle" style="background:#d4af37;color:#111 !important;" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Back to Top">↑</button>
+    <button type="button" class="fab-refresh" onclick="refreshLiveResults(this)">REFRESH <i class="fa-solid fa-rotate"></i></button>
+    <button type="button" class="fab-circle" style="background:#d4af37;color:#111 !important;" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Back to Top"><i class="fa-solid fa-arrow-up"></i></button>
 </div>
+
+<!-- Mobile Sticky Bottom Navigation -->
+<nav class="gm-mobile-bottom-nav" aria-label="Mobile Navigation">
+    <a href="{{ url('/') }}" class="gm-mbn-item {{ request()->is('/') ? 'active' : '' }}"><i class="fa-solid fa-house"></i><span>Home</span></a>
+    <a href="{{ url('/play') }}" class="gm-mbn-item {{ request()->is('play*') ? 'active' : '' }}"><i class="fa-solid fa-gamepad"></i><span>Play</span></a>
+    <a href="{{ url('/forum/satta-matka-guessing-forum') }}" class="gm-mbn-item {{ request()->is('forum*') ? 'active' : '' }}"><i class="fa-solid fa-comments"></i><span>Forum</span></a>
+    <a href="{{ url('/wallet') }}" class="gm-mbn-item {{ request()->is('wallet*') ? 'active' : '' }}"><i class="fa-solid fa-wallet"></i><span>Wallet</span></a>
+    <a href="{{ url('/membership') }}" class="gm-mbn-item {{ request()->is('membership*') ? 'active' : '' }}"><i class="fa-solid fa-gem"></i><span>VIP</span></a>
+</nav>
 
 <!-- Footer -->
 <footer class="gm-footer">
     <div class="font-display" style="color:var(--gold-1);font-size:1.1rem;font-weight:800;margin-bottom:10px;">
-        👑 GOLDEN MORNING MATKA
+        @if($gmLogoUrl)
+            <img src="{{ $gmLogoUrl }}" alt="{{ $gmSiteName }}" style="width:24px;height:24px;border-radius:5px;vertical-align:middle;margin-right:6px;">
+        @else
+            <i class="fa-solid fa-crown"></i>
+        @endif
+        {{ $gmSiteName }}
     </div>
     <p style="max-width:680px;margin:0 auto 14px;font-size:12px;">
-        Disclaimer: Golden Morning provides live Matka results, historical Jodi/Panel charts, and mathematical guessing archives for informational &amp; entertainment purposes.
+        {{ $gmSiteSettings['footer_text'] ?? 'Disclaimer: Golden Morning provides live Matka results, historical Jodi/Panel charts, and mathematical guessing archives for informational & entertainment purposes.' }}
     </p>
+    <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;font-size:16px;">
+        @if(!empty($gmSiteSettings['whatsapp_url']))<a href="{{ $gmSiteSettings['whatsapp_url'] }}" target="_blank" title="WhatsApp" style="color:#25D366;"><i class="fa-brands fa-whatsapp"></i></a>@endif
+        @if(!empty($gmSiteSettings['telegram_url']))<a href="{{ $gmSiteSettings['telegram_url'] }}" target="_blank" title="Telegram" style="color:#38bdf8;"><i class="fa-brands fa-telegram"></i></a>@endif
+        @if(!empty($gmSiteSettings['instagram_url']))<a href="{{ $gmSiteSettings['instagram_url'] }}" target="_blank" title="Instagram" style="color:#f472b6;"><i class="fa-brands fa-instagram"></i></a>@endif
+        @if(!empty($gmSiteSettings['youtube_url']))<a href="{{ $gmSiteSettings['youtube_url'] }}" target="_blank" title="YouTube" style="color:#ef4444;"><i class="fa-brands fa-youtube"></i></a>@endif
+        @if(!empty($gmSiteSettings['facebook_url']))<a href="{{ $gmSiteSettings['facebook_url'] }}" target="_blank" title="Facebook" style="color:#60a5fa;"><i class="fa-brands fa-facebook"></i></a>@endif
+    </div>
     <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
         <a href="{{ url('/tos') }}">Terms &amp; Conditions</a>
         <a href="{{ url('/privacy') }}">Privacy Policy</a>
         <a href="{{ url('/contact') }}">Support</a>
         <a href="{{ url('/membership') }}">VIP Zone</a>
     </div>
-    <p style="font-size:12px;">© 2011 - {{ date('Y') }} Golden Morning Matka. All Rights Reserved.</p>
+    <p style="font-size:12px;">© 2011 - {{ date('Y') }} {{ $gmSiteName }}. All Rights Reserved.</p>
 </footer>
 
+<!-- Global Confirm Modal & Toast -->
+<div id="gmToast" class="gm-toast"></div>
+<div id="gmConfirmModal" class="gm-modal-backdrop" onclick="if(event.target===this) closeGmConfirm()">
+    <div class="gm-modal-box">
+        <div class="font-display" style="color:var(--gold-1);font-weight:800;font-size:15px;margin-bottom:8px;">👑 Confirm Action</div>
+        <p id="gmConfirmMsg" style="font-size:13.5px;color:#e5e7eb;margin-bottom:16px;"></p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button type="button" class="btn-outline-gold" onclick="closeGmConfirm()">Cancel</button>
+            <button type="button" class="btn-gold" id="gmConfirmOkBtn">Confirm</button>
+        </div>
+    </div>
+</div>
+
 <script>
+    function gmToast(msg, isError = false) {
+        const el = document.getElementById('gmToast');
+        el.textContent = msg;
+        el.style.borderColor = isError ? '#ef4444' : '#f8d866';
+        el.style.color = isError ? '#fecaca' : '#f8d866';
+        el.style.display = 'block';
+        clearTimeout(window._gmToastTimer);
+        window._gmToastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    let _gmPendingForm = null;
+    function gmConfirmSubmit(form, msg) {
+        _gmPendingForm = form;
+        document.getElementById('gmConfirmMsg').textContent = msg;
+        document.getElementById('gmConfirmModal').classList.add('open');
+        return false;
+    }
+    function closeGmConfirm() {
+        document.getElementById('gmConfirmModal').classList.remove('open');
+        _gmPendingForm = null;
+    }
+    document.getElementById('gmConfirmOkBtn').addEventListener('click', () => {
+        if (_gmPendingForm) _gmPendingForm.submit();
+        closeGmConfirm();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGmConfirm(); });
+
     const drawer = document.getElementById('gmDrawer');
     const backdrop = document.getElementById('drawerBackdrop');
     document.getElementById('openDrawerBtn').addEventListener('click', () => {
@@ -456,12 +601,15 @@
                         : `${data.live_market.current_open_patti || '***'} - ${data.live_market.current_jodi || '**'} - ${data.live_market.current_close_patti || '***'}`;
                 }
                 if (Array.isArray(data.markets)) {
+                    const fmtPatti = (p) => (p && p.length === 3 && !p.includes(' ')) ? p.split('').join(' ') : (p || '***');
                     data.markets.forEach(m => {
                         const cardVal = document.getElementById('market-val-' + m.id);
                         if (cardVal) {
-                            cardVal.textContent = m.category === 'delhi'
-                                ? `{ ${m.prev_jodi || '--'} }  [ ${m.current_jodi || '--'} ]`
-                                : `${m.current_open_patti || '***'} - ${m.current_jodi || '**'} - ${m.current_close_patti || '***'}`;
+                            if (m.category === 'delhi') {
+                                cardVal.innerHTML = `{ ${m.prev_jodi || '--'} } &nbsp; [ <span style="color:var(--gold-1);">${m.current_jodi || '--'}</span> ]`;
+                            } else {
+                                cardVal.textContent = `${fmtPatti(m.current_open_patti)} - ${m.current_jodi || '**'} - ${fmtPatti(m.current_close_patti)}`;
+                            }
                         }
                     });
                 }
