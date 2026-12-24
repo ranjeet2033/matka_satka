@@ -77,6 +77,7 @@ class MatkaRoutesTest extends TestCase
         $this->actingAs($admin)->get('/admin/matka/users')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/matka/deposits')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/matka/withdrawals')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/matka/history')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/matka/settings')->assertStatus(200);
     }
 
@@ -441,8 +442,9 @@ class MatkaRoutesTest extends TestCase
         $newPlayer->refresh();
         $this->assertEquals($balanceAfterDeposit - 100 + 950, (float) $newPlayer->coins);
 
-        // 6. Verify wallet & ledger page renders 200 for new player
+        // 6. Verify wallet & history pages render 200 for new player
         $this->actingAs($newPlayer)->get('/wallet')->assertStatus(200)->assertSee('UPI Deposit Approved');
+        $this->actingAs($newPlayer)->get('/history')->assertStatus(200);
 
         // 7. Admin checks user activity JSON
         $this->actingAs($admin)->getJson("/admin/matka/users/{$newPlayer->id}/activity")

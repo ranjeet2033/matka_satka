@@ -444,6 +444,7 @@
     <a href="{{ url('/') }}" class="drawer-link"><span><i class="fa-solid fa-house"></i> &nbsp;Home</span></a>
     <a href="{{ url('/play') }}" class="drawer-link"><span><i class="fa-solid fa-gamepad"></i> &nbsp;Play Online Matka</span></a>
     <a href="{{ url('/wallet') }}" class="drawer-link"><span><i class="fa-solid fa-wallet"></i> &nbsp;Wallet &amp; Points</span></a>
+    <a href="{{ url('/history') }}" class="drawer-link"><span><i class="fa-solid fa-clock-rotate-left"></i> &nbsp;My Bet History</span></a>
 
     <button type="button" class="drawer-link" style="width:100%;background:none;border:none;cursor:pointer;" onclick="toggleSub('pagesSub')">
         <span><i class="fa-solid fa-file-lines"></i> &nbsp;Matka Pages</span><i class="fa-solid fa-chevron-down"></i>
