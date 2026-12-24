@@ -1,0 +1,283 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\MatkaBet;
+use App\Models\MatkaMarket;
+use App\Models\MatkaResult;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class MatkaService
+{
+    public const GAME_PAYOUTS = [
+        'single_ank' => 9.5,
+        'jodi' => 95.0,
+        'single_patti' => 140.0,
+        'double_patti' => 280.0,
+        'triple_patti' => 700.0,
+        'half_sangam' => 1000.0,
+        'full_sangam' => 10000.0,
+    ];
+
+    public function calculateAnkFromPatti(?string $patti): ?string
+    {
+        if (!$patti) {
+            return null;
+        }
+        $digits = preg_replace('/\D+/', '', $patti);
+        if (strlen($digits) !== 3) {
+            return null;
+        }
+        $sum = array_sum(str_split($digits));
+        return (string) ($sum % 10);
+    }
+
+    public function getNumberLoad(int $marketId, string $session = 'open'): array
+    {
+        $digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+        $bucket = (int) floor(now()->timestamp / 300); // rotates every 5 minutes
+        $weights = [];
+
+        $todayBets = MatkaBet::where('market_id', $marketId)
+            ->whereDate('bet_date', Carbon::today())
+            ->where('session', $session === 'close' ? 'close' : 'open')
+            ->select('digit', DB::raw('SUM(amount) as total'))
+            ->groupBy('digit')
+            ->pluck('total', 'digit')
+            ->toArray();
+
+        $totalWeight = 0;
+        foreach ($digits as $d) {
+            $seed = crc32("{$marketId}-{$session}-{$d}-{$bucket}");
+            $base = 5 + ($seed % 16);
+            $betBoost = isset($todayBets[$d]) ? min(25, (int) floor($todayBets[$d] / 100)) : 0;
+            $w = $base + $betBoost;
+            $weights[$d] = $w;
+            $totalWeight += $w;
+        }
+
+        $result = [];
+        foreach ($digits as $d) {
+            $pct = $totalWeight > 0 ? round(($weights[$d] / $totalWeight) * 100, 1) : 10.0;
+            $result[] = [
+                'digit' => $d,
+                'percent' => $pct,
+            ];
+        }
+
+        return $result;
+    }
+
+    public function getFavoriteAndBandStats(int $marketId): array
+    {
+        $results = MatkaResult::where('market_id', $marketId)
+            ->orderByDesc('result_date')
+            ->get();
+
+        $jodiCounts = [];
+        $panelCounts = [];
+        $jodiLastSeen = [];
+        $panelLastSeen = [];
+        $today = Carbon::today();
+
+        foreach ($results as $r) {
+            $daysAgo = $r->result_date ? $r->result_date->diffInDays($today) : 0;
+            if ($r->jodi && preg_match('/^\d{2}$/', $r->jodi)) {
+                $jodiCounts[$r->jodi] = ($jodiCounts[$r->jodi] ?? 0) + 1;
+                if (!isset($jodiLastSeen[$r->jodi])) {
+                    $jodiLastSeen[$r->jodi] = $daysAgo;
+                }
+            }
+            foreach ([$r->open_patti, $r->close_patti] as $p) {
+                if ($p && preg_match('/^\d{3}$/', $p)) {
+                    $panelCounts[$p] = ($panelCounts[$p] ?? 0) + 1;
+                    if (!isset($panelLastSeen[$p])) {
+                        $panelLastSeen[$p] = $daysAgo;
+                    }
+                }
+            }
+        }
+
+        arsort($jodiCounts);
+        arsort($panelCounts);
+
+        $favJodis = [];
+        foreach (array_slice($jodiCounts, 0, 10, true) as $j => $c) {
+            $favJodis[] = ['value' => $j, 'count' => $c];
+        }
+
+        $favPanels = [];
+        foreach (array_slice($panelCounts, 0, 16, true) as $p => $c) {
+            $favPanels[] = ['value' => $p, 'count' => $c];
+        }
+
+        // Band (overdue) Jodis from 00..99
+        $bandJodis = [];
+        for ($i = 0; $i < 100; $i++) {
+            $j = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $bandJodis[$j] = $jodiLastSeen[$j] ?? 90 + ($i % 35);
+        }
+        arsort($bandJodis);
+        $topBandJodis = [];
+        foreach (array_slice($bandJodis, 0, 10, true) as $j => $days) {
+            $topBandJodis[] = ['value' => $j, 'days' => $days];
+        }
+
+        // Band (overdue) Panels (sample non-triple pattis)
+        $samplePattis = [
+            '120', '128', '136', '145', '159', '168', '170', '189', '235', '246',
+            '257', '269', '278', '280', '347', '359', '368', '370', '389', '456',
+            '469', '478', '480', '567', '579', '580', '678', '689', '780', '890',
+        ];
+        $bandPanels = [];
+        foreach ($samplePattis as $idx => $p) {
+            $bandPanels[$p] = $panelLastSeen[$p] ?? 75 + (($idx * 7) % 60);
+        }
+        arsort($bandPanels);
+        $topBandPanels = [];
+        foreach (array_slice($bandPanels, 0, 16, true) as $p => $days) {
+            $topBandPanels[] = ['value' => $p, 'days' => $days];
+        }
+
+        return [
+            'fav_jodis' => $favJodis,
+            'fav_panels' => $favPanels,
+            'band_jodis' => $topBandJodis,
+            'band_panels' => $topBandPanels,
+        ];
+    }
+
+    public function buildWeeklyChartRows(MatkaMarket $market): array
+    {
+        $isDelhi = $market->category === 'delhi';
+        $results = MatkaResult::where('market_id', $market->id)
+            ->orderBy('result_date')
+            ->get();
+
+        $weeks = [];
+        foreach ($results as $r) {
+            $date = $r->result_date;
+            if (!$date) {
+                continue;
+            }
+            $weekStart = $date->copy()->startOfWeek(Carbon::MONDAY);
+            $weekEnd = $isDelhi
+                ? $weekStart->copy()->addDays(6)
+                : $weekStart->copy()->addDays(5);
+
+            $key = $weekStart->format('Y-m-d');
+            if (!isset($weeks[$key])) {
+                $weeks[$key] = [
+                    'range' => $weekStart->format('d/m/y') . ' to ' . $weekEnd->format('d/m/y'),
+                    'year' => $weekStart->year,
+                    'days' => [],
+                ];
+            }
+            $dayNum = $date->dayOfWeekIso; // 1=Mon .. 7=Sun
+            $weeks[$key]['days'][$dayNum] = $r;
+        }
+
+        return array_values($weeks);
+    }
+
+    public function buildStarlineChartRows(MatkaMarket $market): array
+    {
+        $results = MatkaResult::where('market_id', $market->id)
+            ->orderByDesc('result_date')
+            ->orderBy('id')
+            ->get();
+
+        $grouped = [];
+        $slots = [];
+        foreach ($results as $r) {
+            $d = $r->result_date ? $r->result_date->format('d-m-Y') : '';
+            if (!$d) {
+                continue;
+            }
+            if ($r->slot_label && !in_array($r->slot_label, $slots, true)) {
+                $slots[] = $r->slot_label;
+            }
+            $grouped[$d][$r->slot_label ?? 'Slot'] = $r;
+        }
+
+        return [
+            'slots' => $slots,
+            'rows' => $grouped,
+        ];
+    }
+
+    public function settleMarketBets(MatkaMarket $market, string $date, ?string $openPatti, ?string $closePatti, ?string $jodi): int
+    {
+        $openAnk = $this->calculateAnkFromPatti($openPatti);
+        $closeAnk = $this->calculateAnkFromPatti($closePatti);
+        if (!$openAnk && $jodi && strlen($jodi) >= 1) {
+            $openAnk = substr($jodi, 0, 1);
+        }
+        if (!$closeAnk && $jodi && strlen($jodi) >= 2) {
+            $closeAnk = substr($jodi, 1, 1);
+        }
+
+        $settledCount = 0;
+
+        DB::transaction(function () use ($market, $date, $openPatti, $closePatti, $jodi, $openAnk, $closeAnk, &$settledCount) {
+            $bets = MatkaBet::where('market_id', $market->id)
+                ->whereDate('bet_date', $date)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($bets as $bet) {
+                $won = null;
+
+                if ($bet->game_type === 'single_ank') {
+                    if ($bet->session === 'open' && $openAnk !== null) {
+                        $won = ($bet->digit === $openAnk);
+                    } elseif ($bet->session === 'close' && $closeAnk !== null) {
+                        $won = ($bet->digit === $closeAnk);
+                    }
+                } elseif (in_array($bet->game_type, ['single_patti', 'double_patti', 'triple_patti'], true)) {
+                    if ($bet->session === 'open' && $openPatti) {
+                        $won = ($bet->digit === $openPatti);
+                    } elseif ($bet->session === 'close' && $closePatti) {
+                        $won = ($bet->digit === $closePatti);
+                    }
+                } elseif ($bet->game_type === 'jodi' && $jodi) {
+                    $won = ($bet->digit === $jodi);
+                } elseif ($bet->game_type === 'half_sangam' && $openPatti && $closeAnk !== null && $jodi) {
+                    $won = ($bet->digit === "{$openPatti}-{$closeAnk}" || $bet->digit === "{$openAnk}-{$closePatti}");
+                } elseif ($bet->game_type === 'full_sangam' && $openPatti && $closePatti) {
+                    $won = ($bet->digit === "{$openPatti}-{$closePatti}");
+                }
+
+                if ($won === null) {
+                    continue; // result for this session not declared yet
+                }
+
+                if ($won) {
+                    $payout = $bet->potential_win > 0
+                        ? (float) $bet->potential_win
+                        : (float) $bet->amount * (self::GAME_PAYOUTS[$bet->game_type] ?? 9.0);
+
+                    $bet->update([
+                        'status' => 'won',
+                        'win_amount' => $payout,
+                    ]);
+
+                    if ($bet->user) {
+                        $bet->user->increment('coins', $payout);
+                    }
+                } else {
+                    $bet->update([
+                        'status' => 'lost',
+                        'win_amount' => 0,
+                    ]);
+                }
+
+                $settledCount++;
+            }
+        });
+
+        return $settledCount;
+    }
+}

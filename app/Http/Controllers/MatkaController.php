@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\MatkaMarket;
+use App\Models\MatkaResult;
+use App\Models\MatkaTip;
+use App\Services\MatkaService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class MatkaController extends Controller
+{
+    public function __construct(private MatkaService $matkaService)
+    {
+    }
+
+    public function home()
+    {
+        $mumbaiMarkets = MatkaMarket::where('category', 'mumbai')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        $delhiMarkets = MatkaMarket::where('category', 'delhi')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        $starlineMarkets = MatkaMarket::where('category', 'starline')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        // Attach latest slots for starline
+        $starlineSlots = [];
+        foreach ($starlineMarkets as $sm) {
+            $latestDate = MatkaResult::where('market_id', $sm->id)->max('result_date');
+            $starlineSlots[$sm->id] = $latestDate
+                ? MatkaResult::where('market_id', $sm->id)->whereDate('result_date', $latestDate)->orderBy('id')->get()
+                : collect();
+        }
+
+        $liveMarket = MatkaMarket::where('is_active', true)
+            ->where('is_live', true)
+            ->orderByDesc('updated_at')
+            ->first() ?? $mumbaiMarkets->first();
+
+        $tips = MatkaTip::where('is_active', true)->orderBy('sort_order')->get()->groupBy('tip_type');
+
+        $goldenAnk = $tips->get('golden_ank')?->first()?->payload['digits'] ?? ['2', '3', '6', '1'];
+        $weekRaja = $tips->get('week_raja')?->first();
+        $weekRajkumar = $tips->get('week_rajkumar')?->first();
+        $leakPredictions = $tips->get('leak_prediction') ?? collect();
+        $dailyCharts = $tips->get('daily_chart') ?? collect();
+        $weeklyChart = $tips->get('weekly_chart')?->first();
+        $monthlyChart = $tips->get('monthly_chart')?->first();
+
+        $defaultLoadMarket = $mumbaiMarkets->firstWhere('slug', 'main-bazar') ?? $mumbaiMarkets->first();
+        $initialLoad = $defaultLoadMarket
+            ? $this->matkaService->getNumberLoad($defaultLoadMarket->id, 'open')
+            : [];
+
+        $statsMarkets = $mumbaiMarkets->whereIn('slug', ['golden-morning', 'kalyan', 'main-bazar'])->take(3);
+        if ($statsMarkets->isEmpty()) {
+            $statsMarkets = $mumbaiMarkets->take(2);
+        }
+        $marketStats = [];
+        foreach ($statsMarkets as $sm) {
+            $marketStats[$sm->id] = [
+                'market' => $sm,
+                'stats' => $this->matkaService->getFavoriteAndBandStats($sm->id),
+            ];
+        }
+
+        return view('matka.home', compact(
+            'mumbaiMarkets',
+            'delhiMarkets',
+            'starlineMarkets',
+            'starlineSlots',
+            'liveMarket',
+            'goldenAnk',
+            'weekRaja',
+            'weekRajkumar',
+            'leakPredictions',
+            'dailyCharts',
+            'weeklyChart',
+            'monthlyChart',
+            'defaultLoadMarket',
+            'initialLoad',
+            'marketStats'
+        ));
+    }
+
+    public function liveResults(): JsonResponse
+    {
+        $markets = MatkaMarket::where('is_active', true)
+            ->orderBy('sort_order')
+            ->get(['id', 'name', 'slug', 'category', 'current_open_patti', 'current_jodi', 'current_close_patti', 'prev_jodi', 'final_ank', 'is_live', 'updated_at']);
+
+        $liveMarket = $markets->where('is_live', true)->sortByDesc('updated_at')->first() ?? $markets->first();
+
+        return response()->json([
+            'ok' => true,
+            'timestamp' => now()->format('h:i:s A'),
+            'live_market' => $liveMarket,
+            'markets' => $markets,
+        ]);
+    }
+
+    public function numberLoad(Request $request): JsonResponse
+    {
+        $marketId = (int) $request->query('market_id', 1);
+        $session = $request->query('session', 'open') === 'close' ? 'close' : 'open';
+
+        $market = MatkaMarket::find($marketId);
+        if (!$market) {
+            return response()->json(['ok' => false, 'message' => 'Market not found'], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'market' => $market->name,
+            'session' => ucfirst($session),
+            'loads' => $this->matkaService->getNumberLoad($market->id, $session),
+        ]);
+    }
+
+    public function marketStats(Request $request): JsonResponse
+    {
+        $marketId = (int) $request->query('market_id', 1);
+        $market = MatkaMarket::find($marketId);
+        if (!$market) {
+            return response()->json(['ok' => false, 'message' => 'Market not found'], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'market' => $market->name,
+            'stats' => $this->matkaService->getFavoriteAndBandStats($market->id),
+        ]);
+    }
+
+    public function chart(string $slug)
+    {
+        $market = MatkaMarket::where('slug', $slug)->firstOrFail();
+
+        if ($market->category === 'starline') {
+            $starlineData = $this->matkaService->buildStarlineChartRows($market);
+            return view('matka.chart_starline', compact('market', 'starlineData'));
+        }
+
+        $weeks = $this->matkaService->buildWeeklyChartRows($market);
+        $stats = $this->matkaService->getFavoriteAndBandStats($market->id);
+        $years = collect($weeks)->pluck('year')->unique()->sortDesc()->values();
+
+        return view('matka.chart', compact('market', 'weeks', 'stats', 'years'));
+    }
+
+    public function page(string $slug)
+    {
+        $pages = [
+            'kalyan-matka' => ['title' => 'Kalyan Matka — Golden Morning Guide', 'subtitle' => 'Complete Kalyan Matka History, Timing & Rules'],
+            'satta-king' => ['title' => 'Satta King — Delhi Market Live', 'subtitle' => 'Disawar, Gali, Faridabad, Ghaziabad Results & Charts'],
+            'milan-matka' => ['title' => 'Milan Day & Milan Night Matka', 'subtitle' => 'Fastest Milan Day & Night Live Updates and Charts'],
+            'madhur-matka' => ['title' => 'Madhur Day & Madhur Night Matka', 'subtitle' => 'Daily Madhur Matka Results, Jodi & Panel Records'],
+            'bhootnath-matka' => ['title' => 'Bhootnath Day & Night Matka', 'subtitle' => 'Bhootnath Market Timings & Historical Chart'],
+            'vip-membership' => ['title' => 'VIP Zone Membership', 'subtitle' => 'Exclusive Daily & Weekly Golden Morning Tips'],
+            'play-online-game' => ['title' => 'How To Play Matka Online', 'subtitle' => 'Complete Matka Calculation Guide: Ank, Jodi, Patti & Sangam'],
+            'playing-information' => ['title' => 'Matka Playing Information', 'subtitle' => 'Rules, Payout Rates & Timing Schedule'],
+            'membership' => ['title' => 'Golden Morning VIP Membership', 'subtitle' => 'Trial, Daily, Weekly & Monthly VIP Plans'],
+            'advertisement' => ['title' => 'Advertise With Golden Morning', 'subtitle' => 'Publish Your Market Result or Banner Ad'],
+            'contact' => ['title' => 'Contact Golden Morning', 'subtitle' => '24/7 Support via WhatsApp, Telegram & Email'],
+            'about' => ['title' => 'About Golden Morning Matka', 'subtitle' => 'Fast, Fair & Trusted Live Matka Results Portal'],
+            'tos' => ['title' => 'Terms & Conditions', 'subtitle' => 'Platform Usage Guidelines & Rules'],
+            'privacy' => ['title' => 'Privacy Policy', 'subtitle' => 'How We Protect Your Account & Data'],
+        ];
+
+        $pageData = $pages[$slug] ?? [
+            'title' => ucwords(str_replace('-', ' ', $slug)),
+            'subtitle' => 'Golden Morning Matka Information',
+        ];
+
+        $markets = MatkaMarket::where('is_active', true)->orderBy('sort_order')->take(12)->get();
+
+        return view('matka.page', compact('slug', 'pageData', 'markets'));
+    }
+}
