@@ -635,24 +635,48 @@
         try {
             const res = await fetch('{{ url('/api/matka/live') }}');
             const data = await res.json();
-            if (data.ok && data.live_market) {
-                const liveTitle = document.getElementById('liveMarketTitle');
-                const liveVal = document.getElementById('liveMarketValue');
-                if (liveTitle) liveTitle.textContent = data.live_market.name + ' LIVE';
-                if (liveVal) {
-                    liveVal.textContent = data.live_market.category === 'delhi'
-                        ? (data.live_market.current_jodi || '--')
-                        : `${data.live_market.current_open_patti || '***'} - ${data.live_market.current_jodi || '**'} - ${data.live_market.current_close_patti || '***'}`;
+            if (data.ok) {
+                const fmtPatti = (p) => (p && p.length === 3 && !p.includes(' ')) ? p.split('').join(' ') : (p || '***');
+                if (window._syncSeconds !== undefined) window._syncSeconds = 0;
+                const syncEl = document.getElementById('liveSyncAge');
+                if (syncEl) syncEl.textContent = '0s';
+
+                const formatMarketText = (m) => {
+                    if (m.is_loading) return 'Loading...';
+                    if (m.category === 'delhi') return m.current_jodi || '--';
+                    const op = m.current_open_patti;
+                    const jodi = m.current_jodi;
+                    const cp = m.current_close_patti;
+                    if (op && !cp && (!jodi || String(jodi).length < 2)) {
+                        const ank = jodi || String(String(op).replace(/\D/g, '').split('').reduce((a, b) => a + Number(b), 0) % 10);
+                        return `${op}-${ank}`;
+                    }
+                    return `${op || '***'}-${jodi || '**'}-${cp || '***'}`;
+                };
+
+                const liveList = document.getElementById('liveMarketsList');
+                if (liveList && Array.isArray(data.live_markets)) {
+                    liveList.innerHTML = data.live_markets.map(lm => `
+                        <div style="background:linear-gradient(135deg,#1b1107,#261808);border:1.5px solid var(--gold-1);border-radius:10px;padding:12px;text-align:center;">
+                            <div class="font-display" style="font-size:0.98rem;font-weight:800;color:var(--gold-1);">${lm.name}</div>
+                            <div class="market-result ${lm.is_loading ? 'is-loading' : ''}" style="font-size:1.5rem;margin:4px 0;">
+                                ${formatMarketText(lm)}
+                            </div>
+                        </div>
+                    `).join('');
                 }
+
                 if (Array.isArray(data.markets)) {
-                    const fmtPatti = (p) => (p && p.length === 3 && !p.includes(' ')) ? p.split('').join(' ') : (p || '***');
                     data.markets.forEach(m => {
                         const cardVal = document.getElementById('market-val-' + m.id);
                         if (cardVal) {
-                            if (m.category === 'delhi') {
+                            cardVal.classList.toggle('is-loading', !!m.is_loading);
+                            if (m.is_loading) {
+                                cardVal.textContent = 'Loading...';
+                            } else if (m.category === 'delhi') {
                                 cardVal.innerHTML = `{ ${m.prev_jodi || '--'} } &nbsp; [ <span style="color:var(--gold-1);">${m.current_jodi || '--'}</span> ]`;
                             } else {
-                                cardVal.textContent = `${fmtPatti(m.current_open_patti)} - ${m.current_jodi || '**'} - ${fmtPatti(m.current_close_patti)}`;
+                                cardVal.textContent = formatMarketText(m);
                             }
                         }
                     });

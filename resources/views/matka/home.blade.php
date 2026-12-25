@@ -159,48 +159,78 @@
     }
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 
-    /* Market Grid */
+    /* Market Cards — dpb-online style (Jodi Left | Result Center | Panel Right) */
     .market-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-        gap: 12px;
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+        gap: 10px;
     }
     .market-card {
         background: #16161d;
         border: 1px solid rgba(212, 175, 55, 0.32);
         border-radius: 10px;
-        padding: 14px 12px;
-        text-align: center;
-        transition: border-color 0.15s ease;
-    }
-    .market-card.highlighted {
-        background: linear-gradient(180deg, rgba(212, 175, 55, 0.16), #16161d);
-        border: 1.5px solid var(--gold-1);
-    }
-    .market-name {
-        font-family: 'Cinzel', serif;
-        font-weight: 800;
-        font-size: 1rem;
-        color: var(--gold-1);
-        margin-bottom: 4px;
-    }
-    .market-result {
-        font-size: 1.35rem;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        color: #ffffff;
-        margin: 6px 0;
-    }
-    .market-time {
-        font-size: 12px;
-        color: var(--text-muted);
-        margin-bottom: 10px;
-    }
-    .market-actions {
+        padding: 12px 10px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        transition: border-color 0.15s ease;
+    }
+    .market-card.highlighted {
+        background: linear-gradient(180deg, rgba(212, 175, 55, 0.18), #16161d);
+        border: 1.5px solid var(--gold-1);
+    }
+    .market-side-btn {
+        background: linear-gradient(135deg, #f8d866, #c99a24);
+        color: #111 !important;
+        padding: 7px 11px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 800;
+        text-decoration: none !important;
+        white-space: nowrap;
+        flex-shrink: 0;
+        box-shadow: 0 3px 10px rgba(212, 175, 55, 0.25);
+    }
+    .market-center {
+        flex: 1;
+        min-width: 0;
+        text-align: center;
+    }
+    .market-name {
+        font-family: 'Cinzel', serif;
+        font-weight: 800;
+        font-size: 0.96rem;
+        color: var(--gold-1);
+        margin-bottom: 2px;
+    }
+    .market-result {
+        font-size: 1.25rem;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        color: #ffffff;
+        margin: 4px 0;
+    }
+    .market-result.is-loading {
+        color: #f8d866;
+        animation: pulse 1.1s infinite;
+    }
+    .market-time {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-bottom: 5px;
+    }
+    .market-play-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #86efac !important;
+        border: 1px solid rgba(34, 197, 94, 0.4);
+        padding: 2px 9px;
+        border-radius: 999px;
+        text-decoration: none !important;
     }
     .schedule-badge {
         font-size: 11px;
@@ -439,24 +469,34 @@
         </div>
     </div>
 
-    <!-- 3. Live Updates Ticker -->
-    @if($liveMarket)
-    <div class="live-banner">
-        <div style="font-size:12px;font-weight:700;color:#fca5a5;margin-bottom:4px;">
-            <span class="live-dot"></span> सबसे तेज़ सबसे पहले !! LIVE UPDATE
+    <!-- 3. Live Matka Results (2-3 Active Markets like dpb-online.com) -->
+    @if($liveMarkets->isNotEmpty())
+    <div class="gm-card">
+        <div class="gm-section-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span><span class="live-dot"></span> Live Matka Results ({{ $liveMarkets->count() }} Active)</span>
+            <span style="font-family:'Inter',sans-serif;font-size:11.5px;background:#111;color:#86efac;padding:3px 10px;border-radius:999px;">
+                ● Last Sync: <span id="liveSyncAge">0s</span>
+            </span>
         </div>
-        <div id="liveMarketTitle" class="font-display" style="font-size:1.35rem;font-weight:800;color:var(--gold-1);">
-            {{ $liveMarket->name }} LIVE
-        </div>
-        <div id="liveMarketValue" style="font-size:2rem;font-weight:800;letter-spacing:0.1em;color:#fff;margin:4px 0;">
-            @if($liveMarket->category === 'delhi')
-                {{ $liveMarket->current_jodi ?? '--' }}
-            @else
-                {{ $liveMarket->current_open_patti ?? '***' }} - {{ $liveMarket->current_jodi ?? '**' }} - {{ $liveMarket->current_close_patti ?? '***' }}
-            @endif
-        </div>
-        <div style="font-size:12px;color:var(--text-muted);">
-            Fastest Matka result updates automatically — <button type="button" onclick="refreshLiveResults(this)" style="background:none;border:none;color:var(--gold-1);cursor:pointer;font-weight:700;">Refresh Now</button>
+        <div class="gm-section-body">
+            <div id="liveMarketsList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px;">
+                @foreach($liveMarkets as $lm)
+                <div style="background:linear-gradient(135deg,#1b1107,#261808);border:1.5px solid var(--gold-1);border-radius:10px;padding:12px;text-align:center;">
+                    <div class="font-display" style="font-size:0.98rem;font-weight:800;color:var(--gold-1);">{{ $lm->name }}</div>
+                    <div class="market-result {{ $lm->is_loading ? 'is-loading' : '' }}" style="font-size:1.5rem;margin:4px 0;">
+                        {{ $lm->formattedDisplayResult() }}
+                    </div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">
+                        <i class="fa-regular fa-clock"></i> {{ $lm->open_time }} - {{ $lm->close_time }}
+                    </div>
+                </div>
+                @endforeach
+            </div>
+            <div style="text-align:center;">
+                <button type="button" class="btn-gold" onclick="refreshLiveResults(this)" style="padding:7px 20px;font-size:13px;">
+                    <i class="fa-solid fa-rotate"></i> Refresh Live Results
+                </button>
+            </div>
         </div>
     </div>
     @endif
@@ -580,20 +620,21 @@
                      data-name="{{ strtolower($market->name) }}"
                      data-schedule="{{ $market->schedule }}"
                      data-highlighted="{{ $market->is_highlighted ? '1' : '0' }}">
-                    <div class="market-name">{{ $market->name }}</div>
-                    <div class="market-result" id="market-val-{{ $market->id }}">
-                        {{ $market->formattedOpenPatti() }} - {{ $market->current_jodi ?? '**' }} - {{ $market->formattedClosePatti() }}
+                    <a href="{{ $market->jodiChartUrl() }}" class="market-side-btn">Jodi</a>
+                    <div class="market-center">
+                        <div class="market-name">{{ $market->name }}</div>
+                        <div class="market-result {{ $market->is_loading ? 'is-loading' : '' }}" id="market-val-{{ $market->id }}">
+                            {{ $market->formattedDisplayResult() }}
+                        </div>
+                        <div class="market-time">
+                            <i class="fa-regular fa-clock"></i> {{ $market->open_time }} - {{ $market->close_time }}
+                            &nbsp;<span class="schedule-badge">{{ $market->schedule }}</span>
+                            @php $mStatus = $market->bettingStatus(); @endphp
+                            &nbsp;<span class="schedule-badge" style="border-color:{{ $mStatus['label'] === 'OPEN' ? '#22c55e' : ($mStatus['label'] === 'CLOSE ONLY' ? '#f59e0b' : '#ef4444') }};color:{{ $mStatus['label'] === 'OPEN' ? '#86efac' : ($mStatus['label'] === 'CLOSE ONLY' ? '#fde68a' : '#fca5a5') }};">{{ $mStatus['label'] }}</span>
+                        </div>
+                        <a href="{{ url('/play?market=' . $market->slug) }}" class="market-play-link"><i class="fa-solid fa-play"></i> Play</a>
                     </div>
-                    <div class="market-time">
-                        <i class="fa-regular fa-clock"></i> {{ $market->open_time }} - {{ $market->close_time }}
-                        &nbsp; <span class="schedule-badge">{{ $market->schedule }}</span>
-                        @php $mStatus = $market->bettingStatus(); @endphp
-                        &nbsp; <span class="schedule-badge" style="border-color:{{ $mStatus['label'] === 'OPEN' ? '#22c55e' : ($mStatus['label'] === 'CLOSE ONLY' ? '#f59e0b' : '#ef4444') }};color:{{ $mStatus['label'] === 'OPEN' ? '#86efac' : ($mStatus['label'] === 'CLOSE ONLY' ? '#fde68a' : '#fca5a5') }};">{{ $mStatus['label'] }}</span>
-                    </div>
-                    <div class="market-actions">
-                        <a href="{{ url('/play?market=' . $market->slug) }}" class="btn-outline-gold" style="padding:4px 10px;font-size:12px;"><i class="fa-solid fa-play"></i> Play</a>
-                        <a href="{{ $market->chartUrl() }}" class="btn-gold" style="padding:4px 10px;font-size:12px;"><i class="fa-solid fa-chart-column"></i> Chart</a>
-                    </div>
+                    <a href="{{ $market->panelChartUrl() }}" class="market-side-btn">Panel</a>
                 </div>
                 @endforeach
             </div>
@@ -609,17 +650,22 @@
             <div class="market-grid">
                 @foreach($delhiMarkets as $dm)
                 <div class="market-card {{ $dm->is_highlighted ? 'highlighted' : '' }}">
-                    <div class="market-name">{{ $dm->name }}</div>
-                    <div class="market-result" id="market-val-{{ $dm->id }}">
-                        { {{ $dm->prev_jodi ?? '--' }} } &nbsp; [ <span style="color:var(--gold-1);">{{ $dm->current_jodi ?? '--' }}</span> ]
+                    <a href="{{ $dm->jodiChartUrl() }}" class="market-side-btn">Jodi</a>
+                    <div class="market-center">
+                        <div class="market-name">{{ $dm->name }}</div>
+                        <div class="market-result {{ $dm->is_loading ? 'is-loading' : '' }}" id="market-val-{{ $dm->id }}">
+                            @if($dm->is_loading)
+                                Loading...
+                            @else
+                                { {{ $dm->prev_jodi ?? '--' }} } &nbsp; [ <span style="color:var(--gold-1);">{{ $dm->current_jodi ?? '--' }}</span> ]
+                            @endif
+                        </div>
+                        <div class="market-time">
+                            <i class="fa-regular fa-clock"></i> {{ $dm->open_time }} &nbsp; <span class="schedule-badge">{{ $dm->schedule }}</span>
+                        </div>
+                        <a href="{{ url('/play?market=' . $dm->slug) }}" class="market-play-link"><i class="fa-solid fa-play"></i> Play</a>
                     </div>
-                    <div class="market-time">
-                        <i class="fa-regular fa-clock"></i> Result Time: {{ $dm->open_time }} &nbsp; <span class="schedule-badge">{{ $dm->schedule }}</span>
-                    </div>
-                    <div class="market-actions">
-                        <a href="{{ url('/play?market=' . $dm->slug) }}" class="btn-outline-gold" style="padding:4px 10px;font-size:12px;"><i class="fa-solid fa-play"></i> Play</a>
-                        <a href="{{ $dm->chartUrl() }}" class="btn-gold" style="padding:4px 10px;font-size:12px;"><i class="fa-solid fa-chart-column"></i> Satta Chart</a>
-                    </div>
+                    <a href="{{ $dm->panelChartUrl() }}" class="market-side-btn">Panel</a>
                 </div>
                 @endforeach
             </div>
@@ -789,6 +835,30 @@
         </div>
     </div>
 
+    <!-- 14.5 Satta Matka Jodi Charts & Panel Charts (dpb-online style) -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:18px;">
+        <div class="gm-card" style="margin-bottom:0;">
+            <div class="gm-section-header"><i class="fa-solid fa-table-cells"></i> Satta Matka Jodi Charts</div>
+            <div class="gm-section-body" style="display:grid;gap:6px;">
+                @foreach($mumbaiMarkets->take(12) as $jm)
+                    <a href="{{ $jm->jodiChartUrl() }}" style="display:block;text-align:center;padding:7px 10px;background:#16161d;border:1px solid rgba(212,175,55,0.22);border-radius:7px;font-weight:700;font-size:13px;">
+                        {{ $jm->name }} Jodi Chart
+                    </a>
+                @endforeach
+            </div>
+        </div>
+        <div class="gm-card" style="margin-bottom:0;">
+            <div class="gm-section-header"><i class="fa-solid fa-table-columns"></i> Satta Matka Panel Charts</div>
+            <div class="gm-section-body" style="display:grid;gap:6px;">
+                @foreach($mumbaiMarkets->take(12) as $pm)
+                    <a href="{{ $pm->panelChartUrl() }}" style="display:block;text-align:center;padding:7px 10px;background:#16161d;border:1px solid rgba(212,175,55,0.22);border-radius:7px;font-weight:700;font-size:13px;">
+                        {{ $pm->name }} Panel Chart
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
     <!-- 15. FAQ Accordion -->
     <div class="gm-card">
         <div class="gm-section-header" data-en="Golden Morning Matka — FAQ" data-hi="गोल्डन मॉर्निंग मटका — सवाल-जवाब">
@@ -899,7 +969,13 @@
         }
     }
 
-    // Auto-poll live results every 15 seconds
+    // Auto-poll live results every 15 seconds & track Last Sync age
+    let _syncSeconds = 0;
+    setInterval(() => {
+        _syncSeconds++;
+        const el = document.getElementById('liveSyncAge');
+        if (el) el.textContent = _syncSeconds + 's';
+    }, 1000);
     setInterval(() => refreshLiveResults(null), 15000);
 </script>
 @endpush

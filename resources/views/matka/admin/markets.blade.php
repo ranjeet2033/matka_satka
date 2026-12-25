@@ -51,6 +51,7 @@
                 <td>
                     <strong>{{ $m->name }}</strong>
                     @if($m->is_live)<span class="badge badge-red">LIVE</span>@endif
+                    @if($m->is_loading)<span class="badge badge-gold">LOADING...</span>@endif
                     @if($m->is_highlighted)<span class="badge badge-gold">★</span>@endif
                 </td>
                 <td>{{ strtoupper($m->category) }}</td>
@@ -63,6 +64,14 @@
                 <td><span class="badge {{ $m->is_active ? 'badge-green' : 'badge-red' }}">{{ $m->is_active ? 'Active' : 'Hidden' }}</span></td>
                 <td style="display:flex;gap:6px;flex-wrap:wrap;">
                     <button type="button" class="btn-outline" onclick='openEditModal(@json($m))'>Edit</button>
+                    <form method="POST" action="{{ url('/admin/matka/markets/' . $m->id . '/toggle-loading') }}">
+                        @csrf
+                        <button type="submit" class="{{ $m->is_loading ? 'btn' : 'btn-outline' }}" style="padding:5px 9px;font-size:11.5px;">{{ $m->is_loading ? 'Stop Loading' : 'Loading...' }}</button>
+                    </form>
+                    <form method="POST" action="{{ url('/admin/matka/markets/' . $m->id . '/toggle-live') }}">
+                        @csrf
+                        <button type="submit" class="{{ $m->is_live ? 'btn-red' : 'btn-outline' }}" style="padding:5px 9px;font-size:11.5px;">{{ $m->is_live ? 'Unlive' : 'Set Live' }}</button>
+                    </form>
                     <form method="POST" action="{{ url('/admin/matka/markets/' . $m->id . '/toggle') }}">
                         @csrf
                         <button type="submit" class="btn" style="padding:5px 10px;font-size:12px;">{{ $m->is_active ? 'Hide' : 'Show' }}</button>

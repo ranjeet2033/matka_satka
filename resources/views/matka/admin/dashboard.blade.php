@@ -176,7 +176,7 @@
     function autoCalcJodi() {
         const oa = calcAnk(document.getElementById('adm_open_patti').value);
         const ca = calcAnk(document.getElementById('adm_close_patti').value);
-        const preview = (oa || '*') + (ca || '*');
+        const preview = oa && ca ? (oa + ca) : (oa ? (oa + ' (Open Ank)') : '--');
         document.getElementById('adm_ank_preview').textContent = preview;
         if (oa && ca) {
             document.getElementById('adm_jodi').value = oa + ca;

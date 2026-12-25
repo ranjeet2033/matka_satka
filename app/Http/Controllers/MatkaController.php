@@ -42,10 +42,19 @@ class MatkaController extends Controller
                 : collect();
         }
 
-        $liveMarket = MatkaMarket::where('is_active', true)
+        $liveMarkets = MatkaMarket::where('is_active', true)
             ->where('is_live', true)
             ->orderByDesc('updated_at')
-            ->first() ?? $mumbaiMarkets->first();
+            ->take(3)
+            ->get();
+
+        if ($liveMarkets->count() < 3) {
+            $extra = $mumbaiMarkets->whereNotIn('id', $liveMarkets->pluck('id'))
+                ->where('is_highlighted', true)
+                ->take(3 - $liveMarkets->count());
+            $liveMarkets = $liveMarkets->concat($extra);
+        }
+        $liveMarket = $liveMarkets->first() ?? $mumbaiMarkets->first();
 
         $tips = MatkaTip::where('is_active', true)->orderBy('sort_order')->get()->groupBy('tip_type');
 
@@ -83,6 +92,7 @@ class MatkaController extends Controller
             'starlineMarkets',
             'starlineSlots',
             'liveMarket',
+            'liveMarkets',
             'goldenAnk',
             'weekRaja',
             'weekRajkumar',
@@ -103,14 +113,20 @@ class MatkaController extends Controller
     {
         $markets = MatkaMarket::where('is_active', true)
             ->orderBy('sort_order')
-            ->get(['id', 'name', 'slug', 'category', 'current_open_patti', 'current_jodi', 'current_close_patti', 'prev_jodi', 'final_ank', 'is_live', 'updated_at']);
+            ->get(['id', 'name', 'slug', 'category', 'current_open_patti', 'current_jodi', 'current_close_patti', 'prev_jodi', 'final_ank', 'is_live', 'is_loading', 'updated_at']);
 
-        $liveMarket = $markets->where('is_live', true)->sortByDesc('updated_at')->first() ?? $markets->first();
+        $liveMarkets = $markets->where('is_live', true)->sortByDesc('updated_at')->take(3)->values();
+        if ($liveMarkets->count() < 3) {
+            $extra = $markets->whereNotIn('id', $liveMarkets->pluck('id'))->take(3 - $liveMarkets->count());
+            $liveMarkets = $liveMarkets->concat($extra)->values();
+        }
+        $liveMarket = $liveMarkets->first() ?? $markets->first();
 
         return response()->json([
             'ok' => true,
             'timestamp' => now()->format('h:i:s A'),
             'live_market' => $liveMarket,
+            'live_markets' => $liveMarkets,
             'markets' => $markets,
         ]);
     }
@@ -162,6 +178,47 @@ class MatkaController extends Controller
         $years = collect($weeks)->pluck('year')->unique()->sortDesc()->values();
 
         return view('matka.chart', compact('market', 'weeks', 'stats', 'years'));
+    }
+
+    public function jodiChart(Request $request, string $slug)
+    {
+        return $this->renderRecordChart($request, $slug, 'jodi');
+    }
+
+    public function panelChart(Request $request, string $slug)
+    {
+        return $this->renderRecordChart($request, $slug, 'panel');
+    }
+
+    private function renderRecordChart(Request $request, string $slug, string $type)
+    {
+        $market = MatkaMarket::where('slug', $slug)->firstOrFail();
+
+        if ($market->category === 'starline') {
+            $starlineData = $this->matkaService->buildStarlineChartRows($market);
+            return view('matka.chart_starline', compact('market', 'starlineData'));
+        }
+
+        $selectedYear = $request->filled('year') ? (int) $request->query('year') : null;
+        $selectedMonth = $request->filled('month') ? (int) $request->query('month') : null;
+
+        $allYears = MatkaResult::where('market_id', $market->id)
+            ->selectRaw('YEAR(result_date) as yr')
+            ->distinct()
+            ->orderByDesc('yr')
+            ->pluck('yr')
+            ->filter()
+            ->values();
+
+        if ($allYears->isEmpty()) {
+            $allYears = collect([(int) date('Y')]);
+        }
+
+        $weeks = $this->matkaService->buildWeeklyChartRows($market, $selectedYear, $selectedMonth);
+        $matkaService = $this->matkaService;
+        $view = $type === 'jodi' ? 'matka.chart_jodi' : 'matka.chart_panel';
+
+        return view($view, compact('market', 'weeks', 'allYears', 'selectedYear', 'selectedMonth', 'matkaService'));
     }
 
     public function page(string $slug)

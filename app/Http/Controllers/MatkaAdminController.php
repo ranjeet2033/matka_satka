@@ -151,6 +151,25 @@ class MatkaAdminController extends Controller
         return back()->with('success', "{$market->name} status updated.");
     }
 
+    public function toggleLiveMarket(int $id)
+    {
+        $market = MatkaMarket::findOrFail($id);
+        $market->update(['is_live' => !$market->is_live]);
+        $state = $market->is_live ? 'added to' : 'removed from';
+        return back()->with('success', "{$market->name} {$state} Live Matka Results (2-3 Markets).");
+    }
+
+    public function toggleLoadingMarket(int $id)
+    {
+        $market = MatkaMarket::findOrFail($id);
+        $newLoading = !$market->is_loading;
+        $market->update([
+            'is_loading' => $newLoading,
+            'is_live' => $newLoading ? true : $market->is_live,
+        ]);
+        return back()->with('success', "{$market->name} " . ($newLoading ? 'marked as Loading...' : 'Loading cleared.'));
+    }
+
     public function deleteMarket(int $id)
     {
         $market = MatkaMarket::findOrFail($id);
@@ -187,23 +206,46 @@ class MatkaAdminController extends Controller
         $openAnk = $this->matkaService->calculateAnkFromPatti($openPatti);
         $closeAnk = $this->matkaService->calculateAnkFromPatti($closePatti);
 
-        if (!$jodi && $openAnk !== null && $closeAnk !== null) {
-            $jodi = $openAnk . $closeAnk;
-        }
-
-        if ($market->category === 'delhi' && $jodi && $jodi !== $market->current_jodi) {
-            $market->prev_jodi = $market->current_jodi ?? $market->prev_jodi;
+        if ($market->category === 'delhi') {
+            if ($jodi && $jodi !== $market->current_jodi) {
+                $market->prev_jodi = $market->current_jodi ?? $market->prev_jodi;
+            }
+            $market->current_jodi = $jodi ?? $market->current_jodi;
+        } else {
+            // Case 1: Only Open Patti declared (e.g. 128 -> 128-1)
+            if ($openPatti && !$closePatti && !$jodi) {
+                $market->current_open_patti = $openPatti;
+                $market->current_jodi = null;
+                $market->current_close_patti = null;
+                $market->final_ank = $openAnk;
+            }
+            // Case 2: Only Close Patti declared after Open Patti (e.g. 450 -> 128-19-450)
+            elseif (!$openPatti && $closePatti) {
+                $openPatti = $market->current_open_patti;
+                $openAnk = $this->matkaService->calculateAnkFromPatti($openPatti);
+                if (!$jodi && $openAnk !== null && $closeAnk !== null) {
+                    $jodi = $openAnk . $closeAnk;
+                }
+                $market->current_close_patti = $closePatti;
+                $market->current_jodi = $jodi;
+                $market->final_ank = $closeAnk ?? $market->final_ank;
+            }
+            // Case 3: Both Open & Close (or full Jodi) declared
+            else {
+                if (!$jodi && $openAnk !== null && $closeAnk !== null) {
+                    $jodi = $openAnk . $closeAnk;
+                }
+                $market->current_open_patti = $openPatti ?? $market->current_open_patti;
+                $market->current_jodi = $jodi ?? $market->current_jodi;
+                $market->current_close_patti = $closePatti ?? $market->current_close_patti;
+                $market->final_ank = $closeAnk ?? $openAnk ?? $market->final_ank;
+            }
         }
 
         if ($request->boolean('is_live')) {
-            MatkaMarket::where('is_live', true)->update(['is_live' => false]);
             $market->is_live = true;
         }
-
-        $market->current_open_patti = $openPatti ?? $market->current_open_patti;
-        $market->current_jodi = $jodi ?? $market->current_jodi;
-        $market->current_close_patti = $closePatti ?? $market->current_close_patti;
-        $market->final_ank = $closeAnk ?? $openAnk ?? $market->final_ank;
+        $market->is_loading = false;
         $market->last_result_date = $data['result_date'];
         $market->save();
 
@@ -256,7 +298,6 @@ class MatkaAdminController extends Controller
         }
 
         if ($request->boolean('is_live')) {
-            MatkaMarket::where('is_live', true)->update(['is_live' => false]);
             $market->is_live = true;
         }
 

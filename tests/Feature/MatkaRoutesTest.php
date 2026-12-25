@@ -511,4 +511,64 @@ class MatkaRoutesTest extends TestCase
         \App\Models\LudoSetting::set('betting_time_lock', 'off');
         $this->assertTrue(true);
     }
+
+    public function test_jodi_and_panel_chart_records_and_live_markets(): void
+    {
+        // Dedicated Jodi & Panel chart routes with year/month filter
+        $this->get('/jodi-chart-record/kalyan')->assertStatus(200)->assertSee('KALYAN JODI CHART');
+        $this->get('/panel-chart-record/kalyan')->assertStatus(200)->assertSee('KALYAN PANEL CHART');
+        $this->get('/jodi-chart-record/kalyan?year=' . date('Y') . '&month=' . date('n'))->assertStatus(200);
+        $this->get('/panel-chart-record/kalyan?year=' . date('Y') . '&month=' . date('n'))->assertStatus(200);
+
+        // Live API returns 2-3 live markets
+        $liveRes = $this->getJson('/api/matka/live')->assertStatus(200)->assertJson(['ok' => true]);
+        $liveMarkets = $liveRes->json('live_markets');
+        $this->assertIsArray($liveMarkets);
+        $this->assertGreaterThanOrEqual(2, count($liveMarkets));
+        $this->assertLessThanOrEqual(3, count($liveMarkets));
+    }
+
+    public function test_open_ank_only_result_128_1_and_loading_feature(): void
+    {
+        $admin = User::where('role', 'superadmin')->first() ?? User::create([
+            'name' => 'Open Ank Admin',
+            'username' => 'oaadm_' . rand(100, 999),
+            'email' => 'oaadm_' . rand(100, 999) . '@goldenmorning.in',
+            'password' => Hash::make('Admin@12345'),
+            'role' => 'superadmin',
+            'coins' => 0,
+        ]);
+
+        $market = MatkaMarket::where('slug', 'golden-mumbai-morning')->first() ?? MatkaMarket::first();
+
+        // 1. Admin marks market as Loading...
+        $this->actingAs($admin)->post("/admin/matka/markets/{$market->id}/toggle-loading")->assertRedirect();
+        $market->refresh();
+        $this->assertTrue($market->is_loading);
+        $this->assertEquals('Loading...', $market->formattedDisplayResult());
+
+        // 2. Admin declares ONLY Open Patti 128 -> clears old Close/Jodi and shows 128-1
+        $this->actingAs($admin)->post('/admin/matka/declare-result', [
+            'market_id' => $market->id,
+            'result_date' => now()->toDateString(),
+            'open_patti' => '128',
+            'is_live' => 1,
+        ])->assertRedirect();
+
+        $market->refresh();
+        $this->assertFalse($market->is_loading);
+        $this->assertEquals('128-1', $market->formattedDisplayResult());
+        $this->get('/')->assertStatus(200)->assertSee('128-1');
+
+        // 3. Admin later declares Close Patti 450 (Ank = 9) -> combines to 128-19-450
+        $this->actingAs($admin)->post('/admin/matka/declare-result', [
+            'market_id' => $market->id,
+            'result_date' => now()->toDateString(),
+            'close_patti' => '450',
+            'is_live' => 1,
+        ])->assertRedirect();
+
+        $market->refresh();
+        $this->assertEquals('128-19-450', $market->formattedDisplayResult());
+    }
 }

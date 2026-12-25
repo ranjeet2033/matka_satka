@@ -151,12 +151,27 @@ class MatkaService
         ];
     }
 
-    public function buildWeeklyChartRows(MatkaMarket $market): array
+    public function isSpecialRedJodi(?string $jodi): bool
     {
-        $isDelhi = $market->category === 'delhi';
-        $results = MatkaResult::where('market_id', $market->id)
-            ->orderBy('result_date')
-            ->get();
+        if (!$jodi || !preg_match('/^\d{2}$/', $jodi)) {
+            return false;
+        }
+        $a = (int) $jodi[0];
+        $b = (int) $jodi[1];
+        // Doubles (00, 11..99) or 5-cut pairs (05, 50, 16, 61, 27, 72, 38, 83, 49, 94)
+        return $a === $b || abs($a - $b) === 5;
+    }
+
+    public function buildWeeklyChartRows(MatkaMarket $market, ?int $year = null, ?int $month = null): array
+    {
+        $query = MatkaResult::where('market_id', $market->id)->orderBy('result_date');
+        if ($year) {
+            $query->whereYear('result_date', $year);
+        }
+        if ($month) {
+            $query->whereMonth('result_date', $month);
+        }
+        $results = $query->get();
 
         $weeks = [];
         foreach ($results as $r) {
@@ -165,9 +180,7 @@ class MatkaService
                 continue;
             }
             $weekStart = $date->copy()->startOfWeek(Carbon::MONDAY);
-            $weekEnd = $isDelhi
-                ? $weekStart->copy()->addDays(6)
-                : $weekStart->copy()->addDays(5);
+            $weekEnd = $weekStart->copy()->addDays(6);
 
             $key = $weekStart->format('Y-m-d');
             if (!isset($weeks[$key])) {

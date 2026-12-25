@@ -97,6 +97,8 @@ Route::middleware(['auth', 'ludo.admin'])->prefix('admin/matka')->name('admin.ma
     Route::post('/markets', [MatkaAdminController::class, 'storeMarket'])->name('markets.store');
     Route::post('/markets/{id}/update', [MatkaAdminController::class, 'updateMarket'])->name('markets.update');
     Route::post('/markets/{id}/toggle', [MatkaAdminController::class, 'toggleMarket'])->name('markets.toggle');
+    Route::post('/markets/{id}/toggle-live', [MatkaAdminController::class, 'toggleLiveMarket'])->name('markets.toggleLive');
+    Route::post('/markets/{id}/toggle-loading', [MatkaAdminController::class, 'toggleLoadingMarket'])->name('markets.toggleLoading');
     Route::delete('/markets/{id}', [MatkaAdminController::class, 'deleteMarket'])->name('markets.delete');
 
     // Chart Results History
@@ -160,6 +162,8 @@ Route::middleware(['auth', 'ludo.admin'])->prefix('admin/ludo')->name('admin.lud
 // ==========================================
 // MARKET CHART ROUTES (KEEP AT BOTTOM)
 // ==========================================
+Route::get('/jodi-chart-record/{slug}', [MatkaController::class, 'jodiChart'])->where('slug', '[a-z0-9\-]+')->name('matka.chart.jodi');
+Route::get('/panel-chart-record/{slug}', [MatkaController::class, 'panelChart'])->where('slug', '[a-z0-9\-]+')->name('matka.chart.panel');
 Route::get('/{slug}-matka-chart', [MatkaController::class, 'chart'])->where('slug', '[a-z0-9\-]+')->name('matka.chart.mumbai');
 Route::get('/{slug}-satta-chart', [MatkaController::class, 'chart'])->where('slug', '[a-z0-9\-]+')->name('matka.chart.delhi');
 Route::get('/{slug}-chart', [MatkaController::class, 'chart'])->where('slug', '[a-z0-9\-]+')->name('matka.chart.starline');

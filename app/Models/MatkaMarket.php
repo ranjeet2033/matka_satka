@@ -17,6 +17,7 @@ class MatkaMarket extends Model
         'schedule',
         'is_highlighted',
         'is_live',
+        'is_loading',
         'is_active',
         'sort_order',
         'current_open_patti',
@@ -30,6 +31,7 @@ class MatkaMarket extends Model
     protected $casts = [
         'is_highlighted' => 'boolean',
         'is_live' => 'boolean',
+        'is_loading' => 'boolean',
         'is_active' => 'boolean',
         'last_result_date' => 'date',
     ];
@@ -55,6 +57,16 @@ class MatkaMarket extends Model
         return url('/' . $this->slug . '-matka-chart');
     }
 
+    public function jodiChartUrl(): string
+    {
+        return url('/jodi-chart-record/' . $this->slug);
+    }
+
+    public function panelChartUrl(): string
+    {
+        return url('/panel-chart-record/' . $this->slug);
+    }
+
     public function formattedOpenPatti(): string
     {
         return $this->formatSpaced($this->current_open_patti ?: '***');
@@ -63,6 +75,27 @@ class MatkaMarket extends Model
     public function formattedClosePatti(): string
     {
         return $this->formatSpaced($this->current_close_patti ?: '***');
+    }
+
+    public function formattedDisplayResult(): string
+    {
+        if ($this->is_loading) {
+            return 'Loading...';
+        }
+        if ($this->category === 'delhi') {
+            return $this->current_jodi ?? '--';
+        }
+        $op = $this->current_open_patti;
+        $jodi = $this->current_jodi;
+        $cp = $this->current_close_patti;
+
+        // Open declared, close pending -> e.g. 128-1
+        if ($op && !$cp && (!$jodi || strlen($jodi) < 2)) {
+            $ank = $jodi ?: (string) (array_sum(str_split(preg_replace('/\D+/', '', $op))) % 10);
+            return "{$op}-{$ank}";
+        }
+
+        return ($op ?: '***') . '-' . ($jodi ?: '**') . '-' . ($cp ?: '***');
     }
 
     private function formatSpaced(string $val): string
