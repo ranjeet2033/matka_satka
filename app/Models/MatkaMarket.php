@@ -89,9 +89,9 @@ class MatkaMarket extends Model
         $jodi = $this->current_jodi;
         $cp = $this->current_close_patti;
 
-        // Open declared, close pending -> e.g. 128-1
-        if ($op && !$cp && (!$jodi || strlen($jodi) < 2)) {
-            $ank = $jodi ?: (string) (array_sum(str_split(preg_replace('/\D+/', '', $op))) % 10);
+        // Open declared, close pending -> e.g. 128-1 or 100-0
+        if ($op && !$cp && ($jodi === null || $jodi === '' || strlen($jodi) < 2)) {
+            $ank = ($jodi !== null && $jodi !== '') ? $jodi : (string) (array_sum(str_split(preg_replace('/\D+/', '', $op))) % 10);
             return "{$op}-{$ank}";
         }
 

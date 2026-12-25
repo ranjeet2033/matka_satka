@@ -59,7 +59,7 @@
                 <td>{{ $m->schedule }}</td>
                 <td>{{ $m->final_ank ?? '-' }}</td>
                 <td style="color:#f8d866;font-weight:700;">
-                    {{ $m->category === 'delhi' ? ($m->current_jodi ?? '--') : (($m->current_open_patti ?? '***') . '-' . ($m->current_jodi ?? '**') . '-' . ($m->current_close_patti ?? '***')) }}
+                    {{ $m->formattedDisplayResult() }}
                 </td>
                 <td><span class="badge {{ $m->is_active ? 'badge-green' : 'badge-red' }}">{{ $m->is_active ? 'Active' : 'Hidden' }}</span></td>
                 <td style="display:flex;gap:6px;flex-wrap:wrap;">

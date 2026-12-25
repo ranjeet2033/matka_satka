@@ -111,7 +111,7 @@
                                 @php
                                     $r = $week['days'][$d] ?? null;
                                     $op = $r?->open_patti ?: '***';
-                                    $jodi = $r?->jodi ?: '**';
+                                    $jodi = $r?->jodi ?: ($r?->open_ank !== null ? ($r->open_ank . '*') : '**');
                                     $cp = $r?->close_patti ?: '***';
                                     $isRed = !$r || !$r->jodi || $matkaService->isSpecialRedJodi($r->jodi);
                                     $tip = $r && $r->result_date ? ($r->result_date->format('d M Y') . " — {$op}-{$jodi}-{$cp}") : 'Holiday / Pending';

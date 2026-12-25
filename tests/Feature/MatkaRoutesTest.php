@@ -570,5 +570,27 @@ class MatkaRoutesTest extends TestCase
 
         $market->refresh();
         $this->assertEquals('128-19-450', $market->formattedDisplayResult());
+
+        // 4. Test '0' Ank edge case (127 -> 1+2+7=10 -> 127-0) & Auto Open-Only session
+        $this->actingAs($admin)->post('/admin/matka/declare-result', [
+            'market_id' => $market->id,
+            'result_date' => now()->toDateString(),
+            'open_patti' => '127',
+            'is_live' => 1,
+        ])->assertRedirect();
+        $market->refresh();
+        $this->assertEquals('127-0', $market->formattedDisplayResult());
+
+        // 5. Auto Generate Open-Only leaves close_patti and jodi null
+        $this->actingAs($admin)->post('/admin/matka/auto-declare-result', [
+            'market_id' => $market->id,
+            'result_date' => now()->toDateString(),
+            'mode' => 'random',
+            'session' => 'open',
+            'is_live' => 1,
+        ])->assertRedirect();
+        $market->refresh();
+        $this->assertNull($market->current_close_patti);
+        $this->assertNull($market->current_jodi);
     }
 }

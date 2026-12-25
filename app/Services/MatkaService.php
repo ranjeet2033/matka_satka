@@ -227,10 +227,10 @@ class MatkaService
     {
         $openAnk = $this->calculateAnkFromPatti($openPatti);
         $closeAnk = $this->calculateAnkFromPatti($closePatti);
-        if (!$openAnk && $jodi && strlen($jodi) >= 1) {
+        if ($openAnk === null && $jodi !== null && strlen($jodi) >= 1) {
             $openAnk = substr($jodi, 0, 1);
         }
-        if (!$closeAnk && $jodi && strlen($jodi) >= 2) {
+        if ($closeAnk === null && $jodi !== null && strlen($jodi) >= 2) {
             $closeAnk = substr($jodi, 1, 1);
         }
 
@@ -297,7 +297,7 @@ class MatkaService
         return $settledCount;
     }
 
-    public function generateAutoResult(MatkaMarket $market, string $date, string $mode = 'least_payout'): array
+    public function generateAutoResult(MatkaMarket $market, string $date, string $mode = 'least_payout', string $session = 'full'): array
     {
         // Standard Matka pattis covering all digits 0-9
         $pattiPool = [
@@ -312,6 +312,46 @@ class MatkaService
             '125', '170', '189', '260', '800', // Ank 8
             '126', '180', '190', '270', '900', // Ank 9
         ];
+
+        $byAnk = [];
+        foreach ($pattiPool as $p) {
+            $ank = $this->calculateAnkFromPatti($p);
+            $byAnk[$ank][] = $p;
+        }
+
+        if ($session === 'open') {
+            $pendingBets = $mode === 'least_payout'
+                ? MatkaBet::where('market_id', $market->id)->whereDate('bet_date', $date)->where('status', 'pending')->where('session', 'open')->get()
+                : collect();
+
+            $bestAnks = ['0','1','2','3','4','5','6','7','8','9'];
+            if ($pendingBets->isNotEmpty()) {
+                $bestPay = PHP_FLOAT_MAX;
+                $bestAnks = [];
+                for ($oa = 0; $oa <= 9; $oa++) {
+                    $pay = 0.0;
+                    foreach ($pendingBets as $b) {
+                        if ($b->game_type === 'single_ank' && $b->digit === (string) $oa) {
+                            $pay += (float) ($b->potential_win ?: $b->amount * 9.5);
+                        }
+                    }
+                    if ($pay < $bestPay) {
+                        $bestPay = $pay;
+                        $bestAnks = [(string) $oa];
+                    } elseif ($pay === $bestPay) {
+                        $bestAnks[] = (string) $oa;
+                    }
+                }
+            }
+            $chosenAnk = $bestAnks[array_rand($bestAnks)];
+            $op = $byAnk[$chosenAnk][array_rand($byAnk[$chosenAnk])];
+            return [
+                'open_patti' => $market->category === 'delhi' ? null : $op,
+                'close_patti' => null,
+                'jodi' => null,
+                'open_ank' => $chosenAnk,
+            ];
+        }
 
         if ($mode === 'random') {
             $op = $pattiPool[array_rand($pattiPool)];
@@ -341,13 +381,6 @@ class MatkaService
                 'close_patti' => $market->category === 'delhi' ? null : $cp,
                 'jodi' => $oa . $ca,
             ];
-        }
-
-        // Group pattis by their Ank (0..9)
-        $byAnk = [];
-        foreach ($pattiPool as $p) {
-            $ank = $this->calculateAnkFromPatti($p);
-            $byAnk[$ank][] = $p;
         }
 
         // Score every (openAnk, closeAnk) pair and pick best pattis

@@ -107,6 +107,13 @@
             </select>
         </div>
         <div>
+            <label style="display:block;font-size:12px;margin-bottom:4px;color:#ccc;">Session</label>
+            <select name="session" required style="width:100%;">
+                <option value="open">Open Only (Single Ank e.g. 128-1)</option>
+                <option value="full">Full (Open + Close Jodi)</option>
+            </select>
+        </div>
+        <div>
             <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px;color:#f8d866;">
                 <input type="checkbox" name="is_live" value="1" checked> Set Live Ticker
             </label>
@@ -129,9 +136,9 @@
                 @forelse($todayResults as $tr)
                 <tr>
                     <td><strong>{{ $tr->market->name ?? '-' }}</strong></td>
-                    <td>{{ $tr->open_patti ?? '-' }}</td>
-                    <td style="color:#f8d866;font-weight:800;">{{ $tr->jodi ?? $tr->open_ank ?? '-' }}</td>
-                    <td>{{ $tr->close_patti ?? '-' }}</td>
+                    <td>{{ $tr->open_patti ?? '-' }} @if($tr->open_ank !== null)({{ $tr->open_ank }})@endif</td>
+                    <td style="color:#f8d866;font-weight:800;">{{ $tr->jodi ?? ($tr->open_ank !== null ? ($tr->open_ank . ' (Open Ank)') : '-') }}</td>
+                    <td>{{ $tr->close_patti ?? '-' }} @if($tr->close_ank !== null)({{ $tr->close_ank }})@endif</td>
                     <td>{{ $tr->slot_label ?? '-' }}</td>
                 </tr>
                 @empty

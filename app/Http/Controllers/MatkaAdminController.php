@@ -281,11 +281,13 @@ class MatkaAdminController extends Controller
             'market_id' => 'required|exists:matka_markets,id',
             'result_date' => 'required|date',
             'mode' => 'required|in:least_payout,random',
+            'session' => 'nullable|in:open,full',
             'slot_label' => 'nullable|string|max:30',
         ]);
 
+        $session = $data['session'] ?? 'full';
         $market = MatkaMarket::findOrFail($data['market_id']);
-        $generated = $this->matkaService->generateAutoResult($market, $data['result_date'], $data['mode']);
+        $generated = $this->matkaService->generateAutoResult($market, $data['result_date'], $data['mode'], $session);
 
         $openPatti = $generated['open_patti'];
         $closePatti = $generated['close_patti'];
@@ -300,11 +302,19 @@ class MatkaAdminController extends Controller
         if ($request->boolean('is_live')) {
             $market->is_live = true;
         }
+        $market->is_loading = false;
 
-        $market->current_open_patti = $openPatti ?? $market->current_open_patti;
-        $market->current_jodi = $jodi;
-        $market->current_close_patti = $closePatti ?? $market->current_close_patti;
-        $market->final_ank = $closeAnk ?? $openAnk ?? $market->final_ank;
+        if ($session === 'open' && $market->category !== 'delhi') {
+            $market->current_open_patti = $openPatti;
+            $market->current_jodi = null;
+            $market->current_close_patti = null;
+            $market->final_ank = $openAnk;
+        } else {
+            $market->current_open_patti = $openPatti ?? $market->current_open_patti;
+            $market->current_jodi = $jodi;
+            $market->current_close_patti = $closePatti ?? $market->current_close_patti;
+            $market->final_ank = $closeAnk ?? $openAnk ?? $market->final_ank;
+        }
         $market->last_result_date = $data['result_date'];
         $market->save();
 
@@ -324,7 +334,7 @@ class MatkaAdminController extends Controller
         );
 
         $settled = $this->matkaService->settleMarketBets($market, $data['result_date'], $openPatti, $closePatti, $jodi);
-        $label = $market->category === 'delhi' ? $jodi : "{$openPatti} - {$jodi} - {$closePatti}";
+        $label = $market->formattedDisplayResult();
 
         return back()->with('success', "🤖 Auto Result ({$data['mode']}) declared for {$market->name}: {$label} ({$settled} bets settled)");
     }
