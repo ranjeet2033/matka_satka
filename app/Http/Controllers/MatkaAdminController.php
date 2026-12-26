@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\MatkaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -45,6 +46,17 @@ class MatkaAdminController extends Controller
         $resultMode = LudoSetting::get('matka_result_mode', 'manual');
 
         return view('matka.admin.dashboard', compact('stats', 'markets', 'recentBets', 'todayResults', 'resultMode'));
+    }
+
+    public function clearCache()
+    {
+        Artisan::call('optimize:clear');
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Config, route, view, and application cache cleared successfully!',
+            'timezone' => config('app.timezone'),
+        ]);
     }
 
     public function setResultMode(Request $request)

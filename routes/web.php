@@ -89,6 +89,7 @@ Route::post('/admin/login', [AuthController::class, 'adminLogin'])->name('admin.
 
 Route::middleware(['auth', 'ludo.admin'])->prefix('admin/matka')->name('admin.matka.')->group(function () {
     Route::get('/dashboard', [MatkaAdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/clear-cache', [MatkaAdminController::class, 'clearCache'])->name('clearCache');
     Route::post('/result-mode', [MatkaAdminController::class, 'setResultMode'])->name('resultMode');
     Route::post('/declare-result', [MatkaAdminController::class, 'declareResult'])->name('declareResult');
     Route::post('/auto-declare-result', [MatkaAdminController::class, 'autoDeclareResult'])->name('autoDeclareResult');

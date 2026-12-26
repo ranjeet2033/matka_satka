@@ -19,6 +19,8 @@ class MatkaController extends Controller
 
     public function home()
     {
+        $this->runThrottledAutoProcess();
+
         $mumbaiMarkets = MatkaMarket::where('category', 'mumbai')
             ->where('is_active', true)
             ->orderBy('sort_order')
@@ -112,14 +114,7 @@ class MatkaController extends Controller
 
     public function liveResults(): JsonResponse
     {
-        // Throttled auto-loading & auto-result check so it works even without system cron
-        if (Cache::add('matka_auto_process_lock', true, 30)) {
-            try {
-                $this->matkaService->processScheduledAutoResults();
-            } catch (\Throwable $e) {
-                // Keep live endpoint resilient
-            }
-        }
+        $this->runThrottledAutoProcess();
 
         $markets = MatkaMarket::where('is_active', true)
             ->orderBy('sort_order')
@@ -374,5 +369,16 @@ class MatkaController extends Controller
         $xml .= '</urlset>';
 
         return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+    }
+
+    private function runThrottledAutoProcess(): void
+    {
+        if (Cache::add('matka_auto_process_lock', true, 30)) {
+            try {
+                $this->matkaService->processScheduledAutoResults();
+            } catch (\Throwable $e) {
+                // Keep public endpoints resilient
+            }
+        }
     }
 }
