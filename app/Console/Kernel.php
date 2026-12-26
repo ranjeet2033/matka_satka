@@ -13,6 +13,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('ludo:process-expired-deadlines')->everyMinute();
+        $schedule->command('matka:auto-process-results')->everyMinute();
     }
 
     /**

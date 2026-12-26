@@ -1,6 +1,8 @@
 @extends('matka.layout')
 
 @section('title', $pageData['title'] . ' — ' . ($siteSettings['site_name'] ?? 'Golden Morning'))
+@section('meta_description', $pageData['subtitle'] . ' — Live Matka results, charts, timings, and rules on ' . ($siteSettings['site_name'] ?? 'Golden Morning') . '.')
+@section('canonical', url()->current())
 
 @section('content')
 <div class="gm-container">

@@ -363,6 +363,39 @@ class MatkaAdminController extends Controller
         return back()->with('success', 'Chart result entry deleted.');
     }
 
+    public function generateYearlyChart(Request $request)
+    {
+        $data = $request->validate([
+            'target' => 'required|string',
+            'days' => 'nullable|integer|min:1|max:730',
+        ]);
+
+        $days = (int) ($data['days'] ?? 365);
+
+        if ($data['target'] === 'golden') {
+            $markets = MatkaMarket::where(function ($q) {
+                $q->whereIn('slug', ['golden-morning', 'golden-mumbai-morning', 'golden-night', 'golden-mumbai-night'])
+                    ->orWhere('name', 'like', '%GOLDEN%MORNING%')
+                    ->orWhere('name', 'like', '%GOLDEN%NIGHT%');
+            })->get();
+        } else {
+            $markets = MatkaMarket::where('id', (int) $data['target'])->get();
+        }
+
+        if ($markets->isEmpty()) {
+            return back()->withErrors(['target' => 'No matching market found for yearly chart update.']);
+        }
+
+        $totalRows = 0;
+        $names = [];
+        foreach ($markets as $market) {
+            $totalRows += $this->matkaService->generateYearlyChart($market, $days, true);
+            $names[] = $market->name;
+        }
+
+        return back()->with('success', "Updated {$days}-day random Jodi & Panel chart ({$totalRows} entries) for: " . implode(', ', $names));
+    }
+
     public function updateResult(Request $request, int $id)
     {
         $result = MatkaResult::findOrFail($id);

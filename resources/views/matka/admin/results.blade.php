@@ -5,6 +5,30 @@
 @section('content')
 <div class="card">
     <div class="card-title">
+        <span>🎲 1-Year Random Jodi &amp; Panel Chart Updater</span>
+        <span class="badge badge-gold">365 Days Historical Generator</span>
+    </div>
+    <form method="POST" action="{{ url('/admin/matka/results/yearly-chart') }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+        @csrf
+        <div style="flex:1;min-width:220px;">
+            <label style="display:block;font-size:12px;margin-bottom:4px;color:#ccc;">Target Market(s)</label>
+            <select name="target" style="width:100%;">
+                <option value="golden">Golden Morning &amp; Golden Night (Both)</option>
+                @foreach($markets->where('category', '!=', 'starline') as $m)
+                    <option value="{{ $m->id }}">{{ $m->name }} ({{ strtoupper($m->category) }})</option>
+                @endforeach
+            </select>
+        </div>
+        <div style="width:130px;">
+            <label style="display:block;font-size:12px;margin-bottom:4px;color:#ccc;">Days</label>
+            <input type="number" name="days" value="365" min="1" max="730" style="width:100%;">
+        </div>
+        <button type="submit" class="btn-green" onclick="return admConfirmSubmit(this, 'Generate 1-year random Jodi & Panel chart for the selected market(s)?')">Update 1-Year Chart</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-title">
         <span>📊 Chart Results History</span>
         <form method="GET" style="display:flex;gap:8px;flex-wrap:wrap;">
             <select name="market_id" onchange="this.form.submit()">

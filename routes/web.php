@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 // GOLDEN MORNING MATKA — PUBLIC ROUTES
 // ==========================================
 Route::get('/', [MatkaController::class, 'home'])->name('matka.home');
+Route::get('/sitemap.xml', [MatkaController::class, 'sitemap'])->name('matka.sitemap');
 Route::get('/api/matka/live', [MatkaController::class, 'liveResults'])->name('matka.live');
 Route::get('/api/matka/number-load', [MatkaController::class, 'numberLoad'])->name('matka.load');
 Route::get('/api/matka/market-stats', [MatkaController::class, 'marketStats'])->name('matka.stats');
@@ -103,6 +104,7 @@ Route::middleware(['auth', 'ludo.admin'])->prefix('admin/matka')->name('admin.ma
 
     // Chart Results History
     Route::get('/results', [MatkaAdminController::class, 'results'])->name('results');
+    Route::post('/results/yearly-chart', [MatkaAdminController::class, 'generateYearlyChart'])->name('results.yearlyChart');
     Route::post('/results/{id}/update', [MatkaAdminController::class, 'updateResult'])->name('results.update');
     Route::delete('/results/{id}', [MatkaAdminController::class, 'deleteResult'])->name('results.delete');
 

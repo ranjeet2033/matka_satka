@@ -1,6 +1,8 @@
 @extends('matka.layout')
 
 @section('title', 'Play Matka Online — Golden Morning')
+@section('meta_description', 'Play Matka Online: Single Ank, Jodi, Single Patti, Double Patti, Triple Patti, Half Sangam & Full Sangam across Golden Morning, Kalyan, Main Bazar & Delhi markets.')
+@section('canonical', url('/play'))
 
 @push('styles')
 <style>

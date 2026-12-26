@@ -1,6 +1,22 @@
 @extends('matka.layout')
 
-@section('title', $market->name . ' Chart — Golden Morning')
+@section('title', $market->name . ' Matka Chart, Jodi & Panel Record — Golden Morning')
+@section('meta_description', $market->name . ' complete Matka chart, weekly Jodi & Panel record, favorite/overdue numbers, and live result timing (' . $market->open_time . ' - ' . $market->close_time . ').')
+@section('meta_keywords', $market->name . ', ' . $market->name . ' chart, ' . $market->name . ' jodi chart, ' . $market->name . ' panel chart, Satta Matka')
+@section('canonical', $market->chartUrl())
+
+@push('schema')
+<script type="application/ld+json">
+{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'BreadcrumbList',
+    'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => $market->name . ' Chart', 'item' => $market->chartUrl()],
+    ],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+</script>
+@endpush
 
 @push('styles')
 <style>

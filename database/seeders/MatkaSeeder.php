@@ -152,7 +152,8 @@ class MatkaSeeder extends Seeder
                 continue;
             }
 
-            for ($d = 0; $d < 60; $d++) {
+            $historyDays = str_contains($slug, 'golden') ? 365 : 60;
+            for ($d = 0; $d < $historyDays; $d++) {
                 $date = $today->copy()->subDays($d);
                 if ($market->category === 'mumbai' && $market->schedule === 'Mon-Sat' && $date->isSunday()) {
                     continue;

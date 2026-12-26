@@ -1,6 +1,28 @@
 @extends('matka.layout')
 
 @section('title', 'GOLDEN MORNING — Live Matka Results, Jodi & Panel Charts')
+@section('meta_description', 'Get fastest Live Matka Results for Golden Morning, Golden Night, Kalyan, Main Bazar, Milan Day/Night, Sridevi, Disawar, Gali & Starline with 1-Year Jodi and Panel Charts.')
+@section('meta_keywords', 'Golden Morning, Golden Night, Satta Matka, Kalyan Matka, Main Bazar, Live Matka Result, Jodi Chart, Panel Chart, Satta King, Disawar, Gali, Guessing Forum')
+@section('canonical', url('/'))
+
+@push('schema')
+@if(isset($faqs) && $faqs->isNotEmpty())
+<script type="application/ld+json">
+{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'FAQPage',
+    'mainEntity' => $faqs->map(fn ($faq) => [
+        '@type' => 'Question',
+        'name' => $faq->title,
+        'acceptedAnswer' => [
+            '@type' => 'Answer',
+            'text' => $faq->payload['answer'] ?? '',
+        ],
+    ])->values()->all(),
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+</script>
+@endif
+@endpush
 
 @push('styles')
 <style>
@@ -680,8 +702,11 @@
         <div class="gm-section-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
             @foreach($starlineMarkets as $sm)
             <div style="background:#16161d;border:1px solid var(--border-gold);border-radius:10px;padding:12px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                    <span class="market-name">{{ $sm->name }}</span>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+                    <div>
+                        <span class="market-name">{{ $sm->name }}</span>
+                        <span id="starline-loading-{{ $sm->id }}" class="market-result is-loading" style="font-size:11px;margin-left:6px;display:{{ $sm->is_loading ? 'inline-block' : 'none' }};">Loading...</span>
+                    </div>
                     <a href="{{ $sm->chartUrl() }}" class="btn-gold" style="padding:4px 10px;font-size:12px;">📊 Chart</a>
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">

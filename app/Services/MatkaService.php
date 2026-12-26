@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\LudoSetting;
 use App\Models\MatkaBet;
 use App\Models\MatkaMarket;
 use App\Models\MatkaResult;
@@ -297,10 +298,9 @@ class MatkaService
         return $settledCount;
     }
 
-    public function generateAutoResult(MatkaMarket $market, string $date, string $mode = 'least_payout', string $session = 'full'): array
+    public function getPattiPool(): array
     {
-        // Standard Matka pattis covering all digits 0-9
-        $pattiPool = [
+        return [
             '127', '136', '145', '235', '550', // Ank 0
             '128', '137', '146', '236', '100', // Ank 1
             '129', '138', '147', '237', '200', // Ank 2
@@ -312,6 +312,11 @@ class MatkaService
             '125', '170', '189', '260', '800', // Ank 8
             '126', '180', '190', '270', '900', // Ank 9
         ];
+    }
+
+    public function generateAutoResult(MatkaMarket $market, string $date, string $mode = 'least_payout', string $session = 'full'): array
+    {
+        $pattiPool = $this->getPattiPool();
 
         $byAnk = [];
         foreach ($pattiPool as $p) {
@@ -319,7 +324,7 @@ class MatkaService
             $byAnk[$ank][] = $p;
         }
 
-        if ($session === 'open') {
+        if ($session === 'open' && $market->category !== 'delhi') {
             $pendingBets = $mode === 'least_payout'
                 ? MatkaBet::where('market_id', $market->id)->whereDate('bet_date', $date)->where('status', 'pending')->where('session', 'open')->get()
                 : collect();
@@ -428,5 +433,388 @@ class MatkaService
             'close_patti' => $market->category === 'delhi' ? null : $chosen['cp'],
             'jodi' => $chosen['jodi'],
         ];
+    }
+
+    public function generateCloseAutoResult(MatkaMarket $market, string $date, string $mode = 'least_payout', ?string $openPatti = null): array
+    {
+        $pattiPool = $this->getPattiPool();
+        $byAnk = [];
+        foreach ($pattiPool as $p) {
+            $byAnk[$this->calculateAnkFromPatti($p)][] = $p;
+        }
+
+        $openPatti = $openPatti ?: ($market->current_open_patti ?: $pattiPool[array_rand($pattiPool)]);
+        $oa = $this->calculateAnkFromPatti($openPatti) ?? '0';
+
+        if ($mode === 'random') {
+            $cp = $pattiPool[array_rand($pattiPool)];
+            $ca = $this->calculateAnkFromPatti($cp) ?? '0';
+            return [
+                'open_patti' => $openPatti,
+                'close_patti' => $cp,
+                'jodi' => $oa . $ca,
+            ];
+        }
+
+        $pendingBets = MatkaBet::where('market_id', $market->id)
+            ->whereDate('bet_date', $date)
+            ->where('status', 'pending')
+            ->get();
+
+        if ($pendingBets->isEmpty()) {
+            $cp = $pattiPool[array_rand($pattiPool)];
+            $ca = $this->calculateAnkFromPatti($cp) ?? '0';
+            return [
+                'open_patti' => $openPatti,
+                'close_patti' => $cp,
+                'jodi' => $oa . $ca,
+            ];
+        }
+
+        $bestPayout = PHP_FLOAT_MAX;
+        $bestCandidates = [];
+
+        for ($ca = 0; $ca <= 9; $ca++) {
+            $cp = $byAnk[(string) $ca][array_rand($byAnk[(string) $ca])];
+            $jodi = "{$oa}{$ca}";
+
+            $payout = 0.0;
+            foreach ($pendingBets as $bet) {
+                $win = (float) ($bet->potential_win > 0 ? $bet->potential_win : $bet->amount * (self::GAME_PAYOUTS[$bet->game_type] ?? 9.5));
+                if ($bet->game_type === 'single_ank' && $bet->session === 'close' && $bet->digit === (string) $ca) {
+                    $payout += $win;
+                } elseif ($bet->game_type === 'jodi' && $bet->digit === $jodi) {
+                    $payout += $win;
+                } elseif (in_array($bet->game_type, ['single_patti', 'double_patti', 'triple_patti'], true) && $bet->session === 'close' && $bet->digit === $cp) {
+                    $payout += $win;
+                } elseif ($bet->game_type === 'half_sangam' && ($bet->digit === "{$openPatti}-{$ca}" || $bet->digit === "{$oa}-{$cp}")) {
+                    $payout += $win;
+                } elseif ($bet->game_type === 'full_sangam' && $bet->digit === "{$openPatti}-{$cp}") {
+                    $payout += $win;
+                }
+            }
+
+            if ($payout < $bestPayout) {
+                $bestPayout = $payout;
+                $bestCandidates = [['cp' => $cp, 'jodi' => $jodi]];
+            } elseif ($payout === $bestPayout) {
+                $bestCandidates[] = ['cp' => $cp, 'jodi' => $jodi];
+            }
+        }
+
+        $chosen = $bestCandidates[array_rand($bestCandidates)];
+        return [
+            'open_patti' => $openPatti,
+            'close_patti' => $chosen['cp'],
+            'jodi' => $chosen['jodi'],
+        ];
+    }
+
+    /**
+     * Automatically mark markets as Loading before result time and declare results when time is reached.
+     */
+    public function processScheduledAutoResults(?Carbon $now = null): array
+    {
+        $now = $now ?? Carbon::now();
+        $mode = LudoSetting::get('matka_result_mode', 'least_payout');
+        if ($mode === 'manual') {
+            return ['loading' => 0, 'declared' => 0];
+        }
+
+        $loadingCount = 0;
+        $declaredCount = 0;
+        $markets = MatkaMarket::where('is_active', true)->orderBy('sort_order')->get();
+
+        foreach ($markets as $market) {
+            if ($market->schedule === 'Mon-Sat' && $now->isSunday()) {
+                continue;
+            }
+            if ($market->schedule === 'Mon-Fri' && $now->isWeekend()) {
+                continue;
+            }
+
+            if ($market->category === 'starline') {
+                $res = $this->processStarlineAuto($market, $now, $mode);
+                $loadingCount += $res['loading'];
+                $declaredCount += $res['declared'];
+                continue;
+            }
+
+            try {
+                $openAt = $market->open_time ? Carbon::parse($now->format('Y-m-d') . ' ' . $market->open_time) : null;
+                $closeAt = $market->close_time ? Carbon::parse($now->format('Y-m-d') . ' ' . $market->close_time) : null;
+            } catch (\Throwable $e) {
+                continue;
+            }
+
+            if (!$openAt) {
+                continue;
+            }
+
+            if ($closeAt && $closeAt->lessThan($openAt)) {
+                $closeAt->addDay();
+            }
+
+            $todayStr = $now->format('Y-m-d');
+
+            if ($market->category === 'delhi') {
+                $existing = MatkaResult::where('market_id', $market->id)
+                    ->whereDate('result_date', $todayStr)
+                    ->whereNotNull('jodi')
+                    ->first();
+
+                if ($existing) {
+                    continue;
+                }
+
+                if ($now->greaterThanOrEqualTo($openAt)) {
+                    $generated = $this->generateAutoResult($market, $todayStr, $mode, 'full');
+                    $jodi = $generated['jodi'];
+                    if ($jodi && $jodi !== $market->current_jodi) {
+                        $market->prev_jodi = $market->current_jodi ?? $market->prev_jodi;
+                    }
+                    $market->current_jodi = $jodi;
+                    $market->is_loading = false;
+                    $market->is_live = true;
+                    $market->last_result_date = $todayStr;
+                    $market->save();
+
+                    MatkaResult::updateOrCreate(
+                        ['market_id' => $market->id, 'result_date' => $todayStr, 'slot_label' => null],
+                        [
+                            'open_ank' => substr($jodi, 0, 1),
+                            'jodi' => $jodi,
+                            'close_ank' => substr($jodi, 1, 1),
+                        ]
+                    );
+                    $this->settleMarketBets($market, $todayStr, null, null, $jodi);
+                    $declaredCount++;
+                } elseif ($now->greaterThanOrEqualTo($openAt->copy()->subMinutes(10))) {
+                    if (!$market->is_loading) {
+                        $market->update(['is_loading' => true, 'is_live' => true]);
+                        $loadingCount++;
+                    }
+                }
+                continue;
+            }
+
+            // Mumbai Side Market: Open & Close sessions
+            $todayResult = MatkaResult::where('market_id', $market->id)
+                ->whereDate('result_date', $todayStr)
+                ->whereNull('slot_label')
+                ->first();
+
+            // 1) Open session
+            if (!$todayResult || empty($todayResult->open_patti)) {
+                if ($now->greaterThanOrEqualTo($openAt) && (!$closeAt || $now->lessThan($closeAt))) {
+                    $generated = $this->generateAutoResult($market, $todayStr, $mode, 'open');
+                    $op = $generated['open_patti'];
+                    $oa = $this->calculateAnkFromPatti($op);
+
+                    $market->current_open_patti = $op;
+                    $market->current_jodi = null;
+                    $market->current_close_patti = null;
+                    $market->final_ank = $oa;
+                    $market->is_loading = false;
+                    $market->is_live = true;
+                    $market->last_result_date = $todayStr;
+                    $market->save();
+
+                    $todayResult = MatkaResult::updateOrCreate(
+                        ['market_id' => $market->id, 'result_date' => $todayStr, 'slot_label' => null],
+                        ['open_patti' => $op, 'open_ank' => $oa]
+                    );
+                    $this->settleMarketBets($market, $todayStr, $op, null, null);
+                    $declaredCount++;
+                } elseif ($now->greaterThanOrEqualTo($openAt->copy()->subMinutes(10)) && $now->lessThan($openAt)) {
+                    if (!$market->is_loading) {
+                        $market->update(['is_loading' => true, 'is_live' => true]);
+                        $loadingCount++;
+                    }
+                }
+            }
+
+            // 2) Close session
+            if ($closeAt && (!$todayResult || empty($todayResult->close_patti))) {
+                if ($now->greaterThanOrEqualTo($closeAt)) {
+                    if ($todayResult && !empty($todayResult->open_patti)) {
+                        $generated = $this->generateCloseAutoResult($market, $todayStr, $mode, $todayResult->open_patti);
+                    } else {
+                        $generated = $this->generateAutoResult($market, $todayStr, $mode, 'full');
+                    }
+
+                    $op = $generated['open_patti'];
+                    $cp = $generated['close_patti'];
+                    $jodi = $generated['jodi'];
+                    $oa = $this->calculateAnkFromPatti($op);
+                    $ca = $this->calculateAnkFromPatti($cp);
+
+                    $market->current_open_patti = $op;
+                    $market->current_jodi = $jodi;
+                    $market->current_close_patti = $cp;
+                    $market->final_ank = $ca ?? $oa;
+                    $market->is_loading = false;
+                    $market->is_live = true;
+                    $market->last_result_date = $todayStr;
+                    $market->save();
+
+                    MatkaResult::updateOrCreate(
+                        ['market_id' => $market->id, 'result_date' => $todayStr, 'slot_label' => null],
+                        [
+                            'open_patti' => $op,
+                            'open_ank' => $oa,
+                            'jodi' => $jodi,
+                            'close_patti' => $cp,
+                            'close_ank' => $ca,
+                        ]
+                    );
+                    $this->settleMarketBets($market, $todayStr, $op, $cp, $jodi);
+                    $declaredCount++;
+                } elseif ($now->greaterThanOrEqualTo($closeAt->copy()->subMinutes(10))) {
+                    if (!$market->is_loading) {
+                        $market->update(['is_loading' => true, 'is_live' => true]);
+                        $loadingCount++;
+                    }
+                }
+            }
+        }
+
+        return ['loading' => $loadingCount, 'declared' => $declaredCount];
+    }
+
+    private function processStarlineAuto(MatkaMarket $market, Carbon $now, string $mode): array
+    {
+        $loading = 0;
+        $declared = 0;
+        $todayStr = $now->format('Y-m-d');
+
+        $slots = MatkaResult::where('market_id', $market->id)
+            ->whereNotNull('slot_label')
+            ->select('slot_label')
+            ->distinct()
+            ->pluck('slot_label')
+            ->toArray();
+
+        if (empty($slots)) {
+            $slots = ['09:30 AM', '10:30 AM', '11:30 AM', '12:30 PM', '01:30 PM', '02:30 PM', '03:30 PM', '04:30 PM', '05:30 PM', '06:30 PM', '07:30 PM', '08:30 PM'];
+        }
+
+        $anyLoading = false;
+        foreach ($slots as $slotLabel) {
+            try {
+                $slotAt = Carbon::parse($todayStr . ' ' . $slotLabel);
+            } catch (\Throwable $e) {
+                continue;
+            }
+
+            $exists = MatkaResult::where('market_id', $market->id)
+                ->whereDate('result_date', $todayStr)
+                ->where('slot_label', $slotLabel)
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            if ($now->greaterThanOrEqualTo($slotAt)) {
+                $generated = $this->generateAutoResult($market, $todayStr, $mode, 'open');
+                $op = $generated['open_patti'];
+                $oa = $this->calculateAnkFromPatti($op);
+
+                MatkaResult::updateOrCreate(
+                    ['market_id' => $market->id, 'result_date' => $todayStr, 'slot_label' => $slotLabel],
+                    ['open_patti' => $op, 'open_ank' => $oa]
+                );
+                $market->current_open_patti = $op;
+                $market->final_ank = $oa;
+                $market->is_loading = false;
+                $market->last_result_date = $todayStr;
+                $market->save();
+
+                $this->settleMarketBets($market, $todayStr, $op, null, null);
+                $declared++;
+            } elseif ($now->greaterThanOrEqualTo($slotAt->copy()->subMinutes(5))) {
+                $anyLoading = true;
+            }
+        }
+
+        if ($anyLoading && !$market->is_loading) {
+            $market->update(['is_loading' => true]);
+            $loading++;
+        }
+
+        return ['loading' => $loading, 'declared' => $declared];
+    }
+
+    /**
+     * Populate 1 year (or N days) of random Jodi & Panel chart results for a market.
+     */
+    public function generateYearlyChart(MatkaMarket $market, int $days = 365, bool $overwrite = true): int
+    {
+        $pattiPool = $this->getPattiPool();
+        $today = Carbon::today();
+        $count = 0;
+
+        for ($d = $days - 1; $d >= 0; $d--) {
+            $date = $today->copy()->subDays($d);
+            if ($market->category === 'mumbai' && $market->schedule === 'Mon-Sat' && $date->isSunday()) {
+                continue;
+            }
+            if ($market->category === 'mumbai' && $market->schedule === 'Mon-Fri' && $date->isWeekend()) {
+                continue;
+            }
+
+            $dateStr = $date->format('Y-m-d');
+            if (!$overwrite && MatkaResult::where('market_id', $market->id)->whereDate('result_date', $dateStr)->exists()) {
+                continue;
+            }
+
+            if ($market->category === 'delhi') {
+                $oa = (string) random_int(0, 9);
+                $ca = (string) random_int(0, 9);
+                $jodi = $oa . $ca;
+                MatkaResult::updateOrCreate(
+                    ['market_id' => $market->id, 'result_date' => $dateStr, 'slot_label' => null],
+                    ['open_ank' => $oa, 'jodi' => $jodi, 'close_ank' => $ca]
+                );
+            } else {
+                $openPatti = $pattiPool[array_rand($pattiPool)];
+                $closePatti = $pattiPool[array_rand($pattiPool)];
+                $openAnk = $this->calculateAnkFromPatti($openPatti);
+                $closeAnk = $this->calculateAnkFromPatti($closePatti);
+                $jodi = $openAnk . $closeAnk;
+
+                MatkaResult::updateOrCreate(
+                    ['market_id' => $market->id, 'result_date' => $dateStr, 'slot_label' => null],
+                    [
+                        'open_patti' => $openPatti,
+                        'open_ank' => $openAnk,
+                        'jodi' => $jodi,
+                        'close_patti' => $closePatti,
+                        'close_ank' => $closeAnk,
+                    ]
+                );
+            }
+            $count++;
+        }
+
+        // Sync market's current display result to the latest record
+        $latest = MatkaResult::where('market_id', $market->id)
+            ->whereNull('slot_label')
+            ->orderByDesc('result_date')
+            ->first();
+
+        if ($latest) {
+            $market->update([
+                'current_open_patti' => $latest->open_patti,
+                'current_jodi' => $latest->jodi,
+                'current_close_patti' => $latest->close_patti,
+                'final_ank' => $latest->close_ank ?? $latest->open_ank,
+                'last_result_date' => $latest->result_date,
+                'is_loading' => false,
+            ]);
+        }
+
+        return $count;
     }
 }

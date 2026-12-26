@@ -9,10 +9,59 @@
         $gmSiteName = $gmSiteSettings['site_name'] ?? 'GOLDEN MUMBAI MORNING';
         $gmLogoUrl = !empty($gmSiteSettings['logo_url']) ? asset($gmSiteSettings['logo_url']) : null;
         $gmFavicon = $gmLogoUrl ?: url('favicon.svg');
+        $gmOgImage = $gmLogoUrl ?: url('favicon.svg');
+        $gmDefaultDesc = 'Fastest Live Matka Results, Golden Morning, Golden Night, Kalyan Matka, Main Bazar, Milan Day/Night Jodi & Panel Charts, Satta King & Daily Guessing Forum.';
+        $gmDefaultKeywords = 'Golden Morning Matka, Golden Night Matka, Satta Matka, Kalyan Matka, Main Bazar, Jodi Chart, Panel Chart, Live Matka Result, Satta King, DPBoss';
     @endphp
     <link rel="icon" type="{{ $gmLogoUrl ? 'image/png' : 'image/svg+xml' }}" href="{{ $gmFavicon }}">
     <link rel="apple-touch-icon" href="{{ $gmFavicon }}">
-    <title>@yield('title', 'GOLDEN MORNING — Live Matka Results, Charts & Guessing')</title>
+    <title>@yield('title', $gmSiteName . ' — Live Matka Results, Charts & Guessing')</title>
+    <meta name="description" content="@yield('meta_description', $gmDefaultDesc)">
+    <meta name="keywords" content="@yield('meta_keywords', $gmDefaultKeywords)">
+    <meta name="robots" content="@yield('meta_robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1')">
+    <meta name="theme-color" content="#070709">
+    <link rel="canonical" href="@yield('canonical', url()->current())">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="@yield('og_type', 'website')">
+    <meta property="og:locale" content="en_IN">
+    <meta property="og:site_name" content="{{ $gmSiteName }}">
+    <meta property="og:title" content="@yield('title', $gmSiteName . ' — Live Matka Results, Charts & Guessing')">
+    <meta property="og:description" content="@yield('meta_description', $gmDefaultDesc)">
+    <meta property="og:url" content="@yield('canonical', url()->current())">
+    <meta property="og:image" content="@yield('og_image', $gmOgImage)">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="@yield('title', $gmSiteName . ' — Live Matka Results, Charts & Guessing')">
+    <meta name="twitter:description" content="@yield('meta_description', $gmDefaultDesc)">
+    <meta name="twitter:image" content="@yield('og_image', $gmOgImage)">
+
+    <!-- Structured Data (Organization & WebSite) -->
+    <script type="application/ld+json">
+    {!! json_encode([
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Organization',
+                'name' => $gmSiteName,
+                'url' => url('/'),
+                'logo' => $gmOgImage,
+            ],
+            [
+                '@type' => 'WebSite',
+                'name' => $gmSiteName,
+                'url' => url('/'),
+                'potentialAction' => [
+                    '@type' => 'SearchAction',
+                    'target' => url('/?q={search_term_string}'),
+                    'query-input' => 'required name=search_term_string',
+                ],
+            ],
+        ],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+    </script>
+    @stack('schema')
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -662,6 +711,9 @@
                             <div class="market-result ${lm.is_loading ? 'is-loading' : ''}" style="font-size:1.5rem;margin:4px 0;">
                                 ${formatMarketText(lm)}
                             </div>
+                            <div style="font-size:11.5px;color:var(--text-muted);">
+                                <i class="fa-regular fa-clock"></i> ${lm.open_time || ''} - ${lm.close_time || ''}
+                            </div>
                         </div>
                     `).join('');
                 }
@@ -678,6 +730,10 @@
                             } else {
                                 cardVal.textContent = formatMarketText(m);
                             }
+                        }
+                        const slLoad = document.getElementById('starline-loading-' + m.id);
+                        if (slLoad) {
+                            slLoad.style.display = m.is_loading ? 'inline-block' : 'none';
                         }
                     });
                 }

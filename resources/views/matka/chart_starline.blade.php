@@ -1,6 +1,9 @@
 @extends('matka.layout')
 
 @section('title', $market->name . ' Star Line Chart — Golden Morning')
+@section('meta_description', $market->name . ' hourly Star Line Matka result chart with all daily time-slot patti and single ank records.')
+@section('meta_keywords', $market->name . ', Starline Matka Chart, Hourly Matka Result, Patti Chart')
+@section('canonical', $market->chartUrl())
 
 @section('content')
 <div class="gm-container">

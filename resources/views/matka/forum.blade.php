@@ -1,6 +1,9 @@
 @extends('matka.layout')
 
 @section('title', $forumTitle . ' — Golden Morning')
+@section('meta_description', $forumTitle . ' — Daily free Matka guessing, strong OTC ank, jodi, and patti tips shared by experts and players.')
+@section('meta_keywords', $forumTitle . ', Matka Guessing Forum, Satta King Guessing, Daily OTC Tips, Golden Morning Forum')
+@section('canonical', url('/forum/' . $slug))
 
 @section('content')
 <div class="gm-container">

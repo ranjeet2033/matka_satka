@@ -9,6 +9,7 @@ use App\Services\MatkaService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class MatkaController extends Controller
 {
@@ -111,9 +112,18 @@ class MatkaController extends Controller
 
     public function liveResults(): JsonResponse
     {
+        // Throttled auto-loading & auto-result check so it works even without system cron
+        if (Cache::add('matka_auto_process_lock', true, 30)) {
+            try {
+                $this->matkaService->processScheduledAutoResults();
+            } catch (\Throwable $e) {
+                // Keep live endpoint resilient
+            }
+        }
+
         $markets = MatkaMarket::where('is_active', true)
             ->orderBy('sort_order')
-            ->get(['id', 'name', 'slug', 'category', 'current_open_patti', 'current_jodi', 'current_close_patti', 'prev_jodi', 'final_ank', 'is_live', 'is_loading', 'updated_at']);
+            ->get(['id', 'name', 'slug', 'category', 'open_time', 'close_time', 'current_open_patti', 'current_jodi', 'current_close_patti', 'prev_jodi', 'final_ank', 'is_live', 'is_loading', 'updated_at']);
 
         $liveMarkets = $markets->where('is_live', true)->sortByDesc('updated_at')->take(3)->values();
         if ($liveMarkets->count() < 3) {
@@ -319,5 +329,50 @@ class MatkaController extends Controller
         ]);
 
         return back()->with('success', 'आपकी Advertisement रिक्वेस्ट सबमिट हो गई है! हमारी टीम जल्द संपर्क करेगी।');
+    }
+
+    public function sitemap()
+    {
+        $nowIso = now()->toAtomString();
+        $urls = [
+            ['loc' => url('/'), 'lastmod' => $nowIso, 'changefreq' => 'always', 'priority' => '1.0'],
+            ['loc' => url('/play'), 'lastmod' => $nowIso, 'changefreq' => 'daily', 'priority' => '0.9'],
+            ['loc' => url('/forum/satta-matka-guessing-forum'), 'lastmod' => $nowIso, 'changefreq' => 'hourly', 'priority' => '0.8'],
+            ['loc' => url('/forum/satta-king-guessing-forum'), 'lastmod' => $nowIso, 'changefreq' => 'hourly', 'priority' => '0.8'],
+            ['loc' => url('/forum/experts-guessing-forum'), 'lastmod' => $nowIso, 'changefreq' => 'hourly', 'priority' => '0.8'],
+        ];
+
+        $staticPaths = [
+            '/page/kalyan-matka', '/page/satta-king', '/page/milan-matka', '/page/madhur-matka',
+            '/page/bhootnath-matka', '/page/play-online-game', '/page/playing-information',
+            '/membership', '/advertisement', '/contact', '/about', '/tos', '/privacy',
+        ];
+        foreach ($staticPaths as $path) {
+            $urls[] = ['loc' => url($path), 'lastmod' => $nowIso, 'changefreq' => 'weekly', 'priority' => '0.7'];
+        }
+
+        $markets = MatkaMarket::where('is_active', true)->orderBy('sort_order')->get();
+        foreach ($markets as $market) {
+            $lastmod = ($market->updated_at ?? now())->toAtomString();
+            $urls[] = ['loc' => $market->chartUrl(), 'lastmod' => $lastmod, 'changefreq' => 'daily', 'priority' => '0.9'];
+            if ($market->category !== 'starline') {
+                $urls[] = ['loc' => $market->jodiChartUrl(), 'lastmod' => $lastmod, 'changefreq' => 'daily', 'priority' => '0.85'];
+                $urls[] = ['loc' => $market->panelChartUrl(), 'lastmod' => $lastmod, 'changefreq' => 'daily', 'priority' => '0.85'];
+            }
+        }
+
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+        foreach ($urls as $u) {
+            $xml .= "  <url>\n";
+            $xml .= '    <loc>' . htmlspecialchars($u['loc'], ENT_XML1, 'UTF-8') . "</loc>\n";
+            $xml .= '    <lastmod>' . $u['lastmod'] . "</lastmod>\n";
+            $xml .= '    <changefreq>' . $u['changefreq'] . "</changefreq>\n";
+            $xml .= '    <priority>' . $u['priority'] . "</priority>\n";
+            $xml .= "  </url>\n";
+        }
+        $xml .= '</urlset>';
+
+        return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 }

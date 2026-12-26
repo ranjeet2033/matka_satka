@@ -1,6 +1,22 @@
 @extends('matka.layout')
 
-@section('title', $market->name . ' JODI CHART — Golden Mumbai Morning')
+@section('title', $market->name . ' JODI CHART RECORD — Golden Morning')
+@section('meta_description', $market->name . ' Jodi Chart Record with complete yearly and monthly Matka Jodi history, red special jodis, and live result updates.')
+@section('meta_keywords', $market->name . ' jodi chart, ' . $market->name . ' jodi record, satta matka jodi chart, golden morning jodi')
+@section('canonical', $market->jodiChartUrl())
+
+@push('schema')
+<script type="application/ld+json">
+{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'BreadcrumbList',
+    'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => $market->name . ' Jodi Chart', 'item' => $market->jodiChartUrl()],
+    ],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+</script>
+@endpush
 
 @push('styles')
 <style>

@@ -1,6 +1,22 @@
 @extends('matka.layout')
 
-@section('title', $market->name . ' PANEL CHART — Golden Mumbai Morning')
+@section('title', $market->name . ' PANEL CHART RECORD — Golden Morning')
+@section('meta_description', $market->name . ' Panel Chart (Patti Chart) with complete 1-year open patti, jodi, and close patti historical records and live updates.')
+@section('meta_keywords', $market->name . ' panel chart, ' . $market->name . ' patti chart, satta matka panel record, golden morning panel')
+@section('canonical', $market->panelChartUrl())
+
+@push('schema')
+<script type="application/ld+json">
+{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'BreadcrumbList',
+    'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => $market->name . ' Panel Chart', 'item' => $market->panelChartUrl()],
+    ],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+</script>
+@endpush
 
 @push('styles')
 <style>

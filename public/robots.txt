@@ -1,2 +1,11 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /wallet
+Disallow: /profile
+Disallow: /history
+Disallow: /login
+Disallow: /register
+
+Sitemap: /sitemap.xml

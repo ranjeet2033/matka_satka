@@ -1,6 +1,7 @@
 @extends('matka.layout')
 
 @section('title', 'My History — Golden Morning Matka')
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
 <div class="gm-container">
