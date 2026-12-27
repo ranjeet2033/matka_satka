@@ -152,6 +152,8 @@ Route::middleware(['auth', 'ludo.admin'])->prefix('admin/matka')->name('admin.ma
     Route::get('/history', [MatkaAdminController::class, 'history'])->name('history');
     Route::get('/settings', [MatkaAdminController::class, 'settings'])->name('settings');
     Route::post('/settings/password', [MatkaAdminController::class, 'updateAdminPassword'])->name('settings.password');
+    Route::post('/settings/external-api', [MatkaAdminController::class, 'updateMatkaApiSettings'])->name('settings.externalApi');
+    Route::post('/settings/external-api/sync', [MatkaAdminController::class, 'syncExternalApi'])->name('settings.externalApiSync');
 });
 
 // Redirect legacy admin/ludo routes to Matka Admin

@@ -6,6 +6,7 @@ use App\Models\MatkaMarket;
 use App\Models\MatkaResult;
 use App\Models\MatkaTip;
 use App\Services\MatkaService;
+use App\Services\MatkaSoftwareApiService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -89,6 +90,10 @@ class MatkaController extends Controller
             ];
         }
 
+        $extApi = app(MatkaSoftwareApiService::class);
+        $extMatka = $extApi->isEnabled() ? $extApi->fetchLiveMatka() : ['ok' => false, 'data' => []];
+        $extSattaKing = $extApi->isEnabled() ? $extApi->fetchSattaKing() : ['ok' => false, 'data' => []];
+
         return view('matka.home', compact(
             'mumbaiMarkets',
             'delhiMarkets',
@@ -108,7 +113,9 @@ class MatkaController extends Controller
             'marketStats',
             'siteSettings',
             'vipPlans',
-            'faqs'
+            'faqs',
+            'extMatka',
+            'extSattaKing'
         ));
     }
 

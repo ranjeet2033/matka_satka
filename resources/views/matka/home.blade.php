@@ -722,6 +722,77 @@
         </div>
     </div>
 
+    <!-- 9b. External Live Markets (MatkaSoftware API: 170+ Matka & 100+ Satta King) -->
+    @if(!empty($extMatka['ok']) || !empty($extSattaKing['ok']))
+    <div class="gm-card" id="external-markets-board">
+        <div class="gm-section-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span>🌐 All Markets Live Board (Matka &amp; Satta King)</span>
+            <span style="font-size:11px;font-weight:600;background:#111;color:#86efac;padding:3px 10px;border-radius:999px;">
+                Updated: {{ $extMatka['fetched_at'] ?? ($extSattaKing['fetched_at'] ?? 'Live') }}
+            </span>
+        </div>
+        <div class="gm-section-body">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn-gold ext-tab-btn" onclick="switchExtTab('matka', this)" style="padding:6px 14px;font-size:12px;">
+                        Matka Markets ({{ count($extMatka['data'] ?? []) }})
+                    </button>
+                    <button type="button" class="btn-outline-gold ext-tab-btn" onclick="switchExtTab('sattaking', this)" style="padding:6px 14px;font-size:12px;">
+                        Satta King ({{ count($extSattaKing['data'] ?? []) }})
+                    </button>
+                </div>
+                <input type="text" id="extSearchInput" oninput="filterExtMarkets()" placeholder="🔍 Search any external market..." style="flex:1;min-width:200px;max-width:320px;padding:7px 12px;background:#1a1a22;color:#fff;border:1px solid var(--border-gold);border-radius:8px;font-size:12.5px;">
+            </div>
+
+            <div id="extTabMatka" class="market-grid" style="max-height:460px;overflow-y:auto;padding-right:4px;">
+                @foreach(($extMatka['data'] ?? []) as $em)
+                <div class="market-card ext-market-item" data-ext-name="{{ strtolower($em['market'] ?? '') }}">
+                    <div class="market-center" style="width:100%;">
+                        <div class="market-name">{{ strtoupper($em['market'] ?? '') }}</div>
+                        <div class="market-result" style="font-size:1.15rem;">
+                            @if(!empty($em['result']))
+                                {{ $em['result'] }}
+                            @elseif(($em['status'] ?? '') === 'holiday')
+                                HOLIDAY
+                            @elseif(!empty($em['waiting_for']))
+                                Loading ({{ strtoupper($em['waiting_for']) }})...
+                            @else
+                                ***-**-***
+                            @endif
+                        </div>
+                        <div class="market-time">
+                            <i class="fa-regular fa-clock"></i> {{ $em['open_time'] ?? '-' }} - {{ $em['close_time'] ?? '-' }}
+                            @if(!empty($em['status']))
+                                &nbsp;<span class="schedule-badge">{{ strtoupper($em['status']) }}</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+
+            <div id="extTabSattaKing" class="market-grid" style="display:none;max-height:460px;overflow-y:auto;padding-right:4px;">
+                @foreach(($extSattaKing['data'] ?? []) as $sk)
+                <div class="market-card ext-market-item" data-ext-name="{{ strtolower($sk['game'] ?? '') }}">
+                    <div class="market-center" style="width:100%;">
+                        <div class="market-name">{{ strtoupper($sk['game'] ?? '') }}</div>
+                        <div class="market-result" style="font-size:1.15rem;">
+                            { {{ $sk['yesterday'] ?? '--' }} } &nbsp; [ <span style="color:var(--gold-1);">{{ $sk['result'] ?? (($sk['status'] ?? '') === 'waiting' ? 'Loading...' : '--') }}</span> ]
+                        </div>
+                        <div class="market-time">
+                            <i class="fa-regular fa-clock"></i> {{ $sk['time'] ?? '-' }}
+                            @if(!empty($sk['status']))
+                                &nbsp;<span class="schedule-badge">{{ strtoupper($sk['status']) }}</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+    @endif
+
     <!-- 10. Leak Prediction -->
     <div class="gm-card">
         <div class="gm-section-header" data-en="Today Leak Prediction" data-hi="आज की लीक भविष्यवाणी">
@@ -1002,5 +1073,29 @@
         if (el) el.textContent = _syncSeconds + 's';
     }, 1000);
     setInterval(() => refreshLiveResults(null), 15000);
+
+    function switchExtTab(tab, btn) {
+        const mBox = document.getElementById('extTabMatka');
+        const sBox = document.getElementById('extTabSattaKing');
+        if (mBox) mBox.style.display = tab === 'matka' ? '' : 'none';
+        if (sBox) sBox.style.display = tab === 'sattaking' ? '' : 'none';
+        document.querySelectorAll('.ext-tab-btn').forEach(b => {
+            b.classList.remove('btn-gold');
+            b.classList.add('btn-outline-gold');
+        });
+        if (btn) {
+            btn.classList.remove('btn-outline-gold');
+            btn.classList.add('btn-gold');
+        }
+        filterExtMarkets();
+    }
+
+    function filterExtMarkets() {
+        const q = (document.getElementById('extSearchInput')?.value || '').trim().toLowerCase();
+        document.querySelectorAll('.ext-market-item').forEach(el => {
+            const name = el.getAttribute('data-ext-name') || '';
+            el.style.display = !q || name.includes(q) ? '' : 'none';
+        });
+    }
 </script>
 @endpush

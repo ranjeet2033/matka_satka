@@ -150,4 +150,29 @@
         <button type="submit" class="btn" style="justify-content:center;padding:11px;">Save Branding &amp; Social Media Settings</button>
     </form>
 </div>
+
+<!-- 4. External Free Matka & Satta King API (api.matkasoftware.com) -->
+<div class="card">
+    <div class="card-title">
+        <span>🌐 External Markets API (MatkaSoftware.com — 170+ Matka &amp; 100+ Satta King)</span>
+        <a href="https://api.matkasoftware.com/register" target="_blank" rel="noopener" class="btn-outline" style="font-size:11.5px;">Get Free API Key ↗</a>
+    </div>
+    <p style="font-size:12.5px;color:#bbb;margin-bottom:10px;">
+        Paste your free <code>X-API-Key</code> from <strong>api.matkasoftware.com</strong> to display all 170+ Matka &amp; 100+ Satta King live results on your homepage (cached 45 mins to stay within the 50 req/day free tier).
+    </p>
+    <form method="POST" action="{{ url('/admin/matka/settings/external-api') }}" style="display:grid;gap:10px;">
+        @csrf
+        <div>
+            <label style="display:block;font-size:12px;color:#ccc;margin-bottom:4px;">MatkaSoftware API Key (<code>X-API-Key</code>)</label>
+            <input type="text" name="matka_api_key" value="{{ $externalApi['api_key'] ?? '' }}" placeholder="mk_live_..." style="width:100%;">
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#86efac;">
+            <input type="checkbox" name="matka_api_enabled" value="1" @checked($externalApi['enabled'] ?? true)> Show External Markets Board on Homepage
+        </label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="submit" class="btn">Save API Key</button>
+            <button type="submit" formaction="{{ url('/admin/matka/settings/external-api/sync') }}" class="btn-green">Sync / Test API Now</button>
+        </div>
+    </form>
+</div>
 @endsection

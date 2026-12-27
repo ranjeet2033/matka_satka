@@ -13,6 +13,7 @@ use App\Models\MatkaResult;
 use App\Models\MatkaTip;
 use App\Models\User;
 use App\Services\MatkaService;
+use App\Services\MatkaSoftwareApiService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -1166,8 +1167,48 @@ class MatkaAdminController extends Controller
             'welcome_bonus_points' => LudoSetting::get('welcome_bonus_points', '100'),
             'betting_time_lock' => LudoSetting::get('betting_time_lock', 'off') === 'on',
         ];
+        $externalApi = [
+            'api_key' => LudoSetting::get('matka_api_key', ''),
+            'enabled' => LudoSetting::get('matka_api_enabled', '1') === '1',
+        ];
 
-        return view('matka.admin.settings', compact('admin', 'siteCfg', 'paymentSettings'));
+        return view('matka.admin.settings', compact('admin', 'siteCfg', 'paymentSettings', 'externalApi'));
+    }
+
+    public function updateMatkaApiSettings(Request $request, MatkaSoftwareApiService $apiService)
+    {
+        $data = $request->validate([
+            'matka_api_key' => 'nullable|string|max:200',
+        ]);
+
+        LudoSetting::set('matka_api_key', trim((string) ($data['matka_api_key'] ?? '')));
+        LudoSetting::set('matka_api_enabled', $request->boolean('matka_api_enabled') ? '1' : '0');
+
+        if ($apiService->isEnabled()) {
+            $apiService->fetchLiveMatka(true);
+            $apiService->fetchSattaKing(true);
+        }
+
+        return back()->with('success', 'External MatkaSoftware API settings saved.');
+    }
+
+    public function syncExternalApi(MatkaSoftwareApiService $apiService)
+    {
+        if (!$apiService->isEnabled()) {
+            return back()->withErrors(['matka_api_key' => 'Please enter and enable your MatkaSoftware API Key first.']);
+        }
+
+        $live = $apiService->fetchLiveMatka(true);
+        $sk = $apiService->fetchSattaKing(true);
+
+        if (!$live['ok'] && !$sk['ok']) {
+            return back()->withErrors(['matka_api_key' => 'API Sync Failed: ' . ($live['error'] ?? $sk['error'] ?? 'Unknown error')]);
+        }
+
+        $mCount = count($live['data'] ?? []);
+        $skCount = count($sk['data'] ?? []);
+
+        return back()->with('success', "Synced external markets! Matka: {$mCount} markets, Satta King: {$skCount} games.");
     }
 
     public function updateAdminPassword(Request $request)
