@@ -175,4 +175,44 @@
         </div>
     </form>
 </div>
+
+<!-- 5. SattaAPI.com Live Auto-Result Sync (1-Minute Cron) -->
+<div class="card">
+    <div class="card-title">
+        <span>⚡ SattaAPI.com Live Result Sync (1-Min Auto Sync)</span>
+        <span class="badge badge-green">Active Subscription</span>
+    </div>
+    <p style="font-size:12.5px;color:#bbb;margin-bottom:10px;">
+        Automatically syncs matching markets into <code>matka_markets</code>, updates Jodi/Panel charts without duplicates, and settles bets.
+        1-Min Cron URL: <code>{{ url('/api/matka/satta-api-cron') }}</code>
+    </p>
+    <form method="POST" action="{{ url('/admin/matka/settings/satta-api') }}" style="display:grid;gap:10px;">
+        @csrf
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+            <div>
+                <label style="display:block;font-size:12px;color:#ccc;margin-bottom:4px;">Registered Domain (Exact)</label>
+                <input type="text" name="satta_api_domain" value="{{ $sattaApiCfg['domain'] ?? 'goldenmorningresult.in' }}" required style="width:100%;">
+            </div>
+            <div>
+                <label style="display:block;font-size:12px;color:#ccc;margin-bottom:4px;">API Endpoint URL</label>
+                <input type="url" name="satta_api_url" value="{{ $sattaApiCfg['url'] ?? 'https://sattaapi.com/wp-json/satta/v1/results' }}" required style="width:100%;">
+            </div>
+            <div>
+                <label style="display:block;font-size:12px;color:#ccc;margin-bottom:4px;">API Key</label>
+                <input type="text" name="satta_api_key" value="{{ $sattaApiCfg['api_key'] ?? '' }}" required style="width:100%;">
+            </div>
+            <div>
+                <label style="display:block;font-size:12px;color:#ccc;margin-bottom:4px;">Domain Key</label>
+                <input type="text" name="satta_api_domain_key" value="{{ $sattaApiCfg['domain_key'] ?? '' }}" required style="width:100%;">
+            </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#86efac;">
+            <input type="checkbox" name="satta_api_enabled" value="1" @checked($sattaApiCfg['enabled'] ?? true)> Enable SattaAPI.com 1-Min Auto Sync &amp; Homepage Live Board
+        </label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="submit" class="btn">Save &amp; Sync SattaAPI</button>
+            <button type="submit" formaction="{{ url('/admin/matka/settings/satta-api/sync') }}" class="btn-green">Sync SattaAPI Now</button>
+        </div>
+    </form>
+</div>
 @endsection

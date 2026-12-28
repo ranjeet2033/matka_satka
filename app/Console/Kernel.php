@@ -14,6 +14,7 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('ludo:process-expired-deadlines')->everyMinute();
         $schedule->command('matka:auto-process-results')->everyMinute();
+        $schedule->command('matka:sync-satta-api')->everyMinute();
     }
 
     /**

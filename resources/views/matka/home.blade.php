@@ -722,36 +722,50 @@
         </div>
     </div>
 
-    <!-- 9b. External Live Markets (MatkaSoftware API: 170+ Matka & 100+ Satta King) -->
-    @if(!empty($extMatka['ok']) || !empty($extSattaKing['ok']))
+    <!-- 9b. External Live Markets (SattaAPI.com + MatkaSoftware API) -->
+    @php
+        $hasSattaApi = !empty($sattaApiBoard['ok']) && !empty($sattaApiBoard['data']);
+        $boardMatkaRows = $hasSattaApi ? $sattaApiBoard['data'] : ($extMatka['data'] ?? []);
+        $boardUpdated = $hasSattaApi ? ($sattaApiBoard['fetched_at'] ?? 'Live') : ($extMatka['fetched_at'] ?? ($extSattaKing['fetched_at'] ?? 'Live'));
+    @endphp
+    @if(!empty($boardMatkaRows) || !empty($extSattaKing['ok']))
     <div class="gm-card" id="external-markets-board">
         <div class="gm-section-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <span>🌐 All Markets Live Board (Matka &amp; Satta King)</span>
             <span style="font-size:11px;font-weight:600;background:#111;color:#86efac;padding:3px 10px;border-radius:999px;">
-                Updated: {{ $extMatka['fetched_at'] ?? ($extSattaKing['fetched_at'] ?? 'Live') }}
+                Updated: {{ $boardUpdated }}
             </span>
         </div>
         <div class="gm-section-body">
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:12px;">
                 <div style="display:flex;gap:6px;">
                     <button type="button" class="btn-gold ext-tab-btn" onclick="switchExtTab('matka', this)" style="padding:6px 14px;font-size:12px;">
-                        Matka Markets ({{ count($extMatka['data'] ?? []) }})
+                        Matka Markets ({{ count($boardMatkaRows) }})
                     </button>
+                    @if(!empty($extSattaKing['data']))
                     <button type="button" class="btn-outline-gold ext-tab-btn" onclick="switchExtTab('sattaking', this)" style="padding:6px 14px;font-size:12px;">
                         Satta King ({{ count($extSattaKing['data'] ?? []) }})
                     </button>
+                    @endif
                 </div>
                 <input type="text" id="extSearchInput" oninput="filterExtMarkets()" placeholder="🔍 Search any external market..." style="flex:1;min-width:200px;max-width:320px;padding:7px 12px;background:#1a1a22;color:#fff;border:1px solid var(--border-gold);border-radius:8px;font-size:12.5px;">
             </div>
 
             <div id="extTabMatka" class="market-grid" style="max-height:460px;overflow-y:auto;padding-right:4px;">
-                @foreach(($extMatka['data'] ?? []) as $em)
-                <div class="market-card ext-market-item" data-ext-name="{{ strtolower($em['market'] ?? '') }}">
+                @foreach($boardMatkaRows as $em)
+                @php
+                    $mName = $em['name'] ?? $em['market'] ?? '';
+                    $mResult = $em['result'] ?? '';
+                    if ($mResult === '' && (!empty($em['open']) || !empty($em['jodi']) || !empty($em['close']))) {
+                        $mResult = ($em['open'] ?: '***') . '-' . ($em['jodi'] ?: '**') . '-' . ($em['close'] ?: '***');
+                    }
+                @endphp
+                <div class="market-card ext-market-item" data-ext-name="{{ strtolower($mName) }}">
                     <div class="market-center" style="width:100%;">
-                        <div class="market-name">{{ strtoupper($em['market'] ?? '') }}</div>
+                        <div class="market-name">{{ strtoupper($mName) }}</div>
                         <div class="market-result" style="font-size:1.15rem;">
-                            @if(!empty($em['result']))
-                                {{ $em['result'] }}
+                            @if(!empty($mResult))
+                                {{ $mResult }}
                             @elseif(($em['status'] ?? '') === 'holiday')
                                 HOLIDAY
                             @elseif(!empty($em['waiting_for']))

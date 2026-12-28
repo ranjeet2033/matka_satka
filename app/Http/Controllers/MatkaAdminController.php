@@ -14,6 +14,7 @@ use App\Models\MatkaTip;
 use App\Models\User;
 use App\Services\MatkaService;
 use App\Services\MatkaSoftwareApiService;
+use App\Services\SattaApiService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -1171,8 +1172,45 @@ class MatkaAdminController extends Controller
             'api_key' => LudoSetting::get('matka_api_key', ''),
             'enabled' => LudoSetting::get('matka_api_enabled', '1') === '1',
         ];
+        $sattaApiCfg = app(SattaApiService::class)->getConfig();
 
-        return view('matka.admin.settings', compact('admin', 'siteCfg', 'paymentSettings', 'externalApi'));
+        return view('matka.admin.settings', compact('admin', 'siteCfg', 'paymentSettings', 'externalApi', 'sattaApiCfg'));
+    }
+
+    public function updateSattaApiSettings(Request $request, SattaApiService $sattaApiService)
+    {
+        $data = $request->validate([
+            'satta_api_url' => 'required|url|max:255',
+            'satta_api_key' => 'required|string|max:120',
+            'satta_api_domain_key' => 'required|string|max:120',
+            'satta_api_domain' => 'required|string|max:150',
+        ]);
+
+        LudoSetting::set('satta_api_url', trim($data['satta_api_url']));
+        LudoSetting::set('satta_api_key', trim($data['satta_api_key']));
+        LudoSetting::set('satta_api_domain_key', trim($data['satta_api_domain_key']));
+        LudoSetting::set('satta_api_domain', trim($data['satta_api_domain']));
+        LudoSetting::set('satta_api_enabled', $request->boolean('satta_api_enabled') ? '1' : '0');
+
+        if ($request->boolean('satta_api_enabled')) {
+            $sync = $sattaApiService->syncMarketsToDatabase(true);
+            if (!$sync['ok']) {
+                return back()->withErrors(['satta_api_key' => 'Saved, but SattaAPI sync failed: ' . ($sync['error'] ?? 'Unknown error')]);
+            }
+            return back()->with('success', "SattaAPI saved & synced! Matched {$sync['synced']} DB markets out of {$sync['total_api']} API markets.");
+        }
+
+        return back()->with('success', 'SattaAPI settings saved.');
+    }
+
+    public function syncSattaApi(SattaApiService $sattaApiService)
+    {
+        $sync = $sattaApiService->syncMarketsToDatabase(true);
+        if (!$sync['ok']) {
+            return back()->withErrors(['satta_api_key' => 'SattaAPI Sync Failed: ' . ($sync['error'] ?? 'Unknown error')]);
+        }
+
+        return back()->with('success', "SattaAPI Synced! Updated {$sync['synced']} DB markets (Total API markets: {$sync['total_api']}).");
     }
 
     public function updateMatkaApiSettings(Request $request, MatkaSoftwareApiService $apiService)

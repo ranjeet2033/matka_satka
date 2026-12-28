@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [MatkaController::class, 'home'])->name('matka.home');
 Route::get('/sitemap.xml', [MatkaController::class, 'sitemap'])->name('matka.sitemap');
 Route::get('/api/matka/live', [MatkaController::class, 'liveResults'])->name('matka.live');
+Route::get('/api/matka/satta-api-cron', [MatkaController::class, 'sattaApiCron'])->name('matka.sattaApiCron');
 Route::get('/api/matka/number-load', [MatkaController::class, 'numberLoad'])->name('matka.load');
 Route::get('/api/matka/market-stats', [MatkaController::class, 'marketStats'])->name('matka.stats');
 
@@ -154,6 +155,8 @@ Route::middleware(['auth', 'ludo.admin'])->prefix('admin/matka')->name('admin.ma
     Route::post('/settings/password', [MatkaAdminController::class, 'updateAdminPassword'])->name('settings.password');
     Route::post('/settings/external-api', [MatkaAdminController::class, 'updateMatkaApiSettings'])->name('settings.externalApi');
     Route::post('/settings/external-api/sync', [MatkaAdminController::class, 'syncExternalApi'])->name('settings.externalApiSync');
+    Route::post('/settings/satta-api', [MatkaAdminController::class, 'updateSattaApiSettings'])->name('settings.sattaApi');
+    Route::post('/settings/satta-api/sync', [MatkaAdminController::class, 'syncSattaApi'])->name('settings.sattaApiSync');
 });
 
 // Redirect legacy admin/ludo routes to Matka Admin

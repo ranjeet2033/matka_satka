@@ -58,36 +58,67 @@ class MatkaSoftwareApiService
             Cache::forget($cacheKey);
         }
 
-        // Cache for 45 minutes by default so 2 endpoints stay well within the 50 req/day free limit
-        return Cache::remember($cacheKey, now()->addMinutes(45), function () use ($path, $apiKey) {
-            try {
-                $response = Http::withHeaders([
-                    'X-API-Key' => $apiKey,
-                    'Accept' => 'application/json',
-                ])->timeout(10)->get(self::BASE_URL . $path);
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached) && ($cached['ok'] ?? false)) {
+            return $cached;
+        }
 
-                $json = $response->json();
-                if ($response->successful() && is_array($json) && ($json['ok'] ?? false)) {
-                    return [
-                        'ok' => true,
-                        'data' => $json['data'] ?? [],
-                        'meta' => $json['meta'] ?? [],
-                        'fetched_at' => now()->format('d-m-Y h:i A'),
-                    ];
-                }
+        // Prevent hammering the API on repeated errors (2-minute cooldown)
+        $errLockKey = $cacheKey . '_err_lock';
+        $backupKey = $cacheKey . '_backup';
+        if (!$forceRefresh && Cache::has($errLockKey)) {
+            return Cache::get($backupKey) ?? ['ok' => false, 'data' => [], 'error' => 'Rate limit cooldown active.'];
+        }
 
-                return [
-                    'ok' => false,
-                    'data' => [],
-                    'error' => $json['error']['message'] ?? ('HTTP ' . $response->status()),
+        try {
+            $response = Http::withHeaders([
+                'X-API-Key' => $apiKey,
+                'Accept' => 'application/json',
+            ])->timeout(10)->get(self::BASE_URL . $path);
+
+            $json = $response->json();
+            if ($response->successful() && is_array($json) && ($json['ok'] ?? false)) {
+                $payload = [
+                    'ok' => true,
+                    'data' => $json['data'] ?? [],
+                    'meta' => $json['meta'] ?? [],
+                    'fetched_at' => now()->format('d-m-Y h:i A'),
                 ];
-            } catch (\Throwable $e) {
-                return [
-                    'ok' => false,
-                    'data' => [],
-                    'error' => $e->getMessage(),
-                ];
+
+                // Cache for 15 minutes during active hours, 60 minutes overnight (1 AM - 8 AM IST)
+                $hour = (int) now()->format('G');
+                $ttlMinutes = ($hour >= 1 && $hour < 8) ? 60 : 15;
+                Cache::put($cacheKey, $payload, now()->addMinutes($ttlMinutes));
+                Cache::put($backupKey, $payload, now()->addHours(12));
+
+                return $payload;
             }
-        });
+
+            Cache::put($errLockKey, true, now()->addMinutes(2));
+
+            $backup = Cache::get($backupKey);
+            if (is_array($backup) && ($backup['ok'] ?? false)) {
+                return $backup;
+            }
+
+            return [
+                'ok' => false,
+                'data' => [],
+                'error' => $json['error']['message'] ?? ('HTTP ' . $response->status()),
+            ];
+        } catch (\Throwable $e) {
+            Cache::put($errLockKey, true, now()->addMinutes(2));
+
+            $backup = Cache::get($backupKey);
+            if (is_array($backup) && ($backup['ok'] ?? false)) {
+                return $backup;
+            }
+
+            return [
+                'ok' => false,
+                'data' => [],
+                'error' => $e->getMessage(),
+            ];
+        }
     }
 }

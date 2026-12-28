@@ -7,6 +7,7 @@ use App\Models\MatkaResult;
 use App\Models\MatkaTip;
 use App\Services\MatkaService;
 use App\Services\MatkaSoftwareApiService;
+use App\Services\SattaApiService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -94,6 +95,9 @@ class MatkaController extends Controller
         $extMatka = $extApi->isEnabled() ? $extApi->fetchLiveMatka() : ['ok' => false, 'data' => []];
         $extSattaKing = $extApi->isEnabled() ? $extApi->fetchSattaKing() : ['ok' => false, 'data' => []];
 
+        $sattaApi = app(SattaApiService::class);
+        $sattaApiBoard = $sattaApi->getConfig()['enabled'] ? $sattaApi->fetchResults() : ['ok' => false, 'data' => []];
+
         return view('matka.home', compact(
             'mumbaiMarkets',
             'delhiMarkets',
@@ -115,7 +119,8 @@ class MatkaController extends Controller
             'vipPlans',
             'faqs',
             'extMatka',
-            'extSattaKing'
+            'extSattaKing',
+            'sattaApiBoard'
         ));
     }
 
@@ -378,11 +383,31 @@ class MatkaController extends Controller
         return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
+    public function sattaApiCron(SattaApiService $sattaApiService): JsonResponse
+    {
+        if (!Cache::add('satta_api_cron_lock', true, 50)) {
+            return response()->json(['ok' => true, 'skipped' => true, 'message' => 'Recently synced within 50s.']);
+        }
+
+        return response()->json($sattaApiService->syncMarketsToDatabase(true));
+    }
+
     private function runThrottledAutoProcess(): void
     {
         if (Cache::add('matka_auto_process_lock', true, 30)) {
             try {
                 $this->matkaService->processScheduledAutoResults();
+            } catch (\Throwable $e) {
+                // Keep public endpoints resilient
+            }
+        }
+
+        if (Cache::add('satta_api_sync_lock', true, 60)) {
+            try {
+                $sattaApi = app(SattaApiService::class);
+                if ($sattaApi->getConfig()['enabled']) {
+                    $sattaApi->syncMarketsToDatabase(false);
+                }
             } catch (\Throwable $e) {
                 // Keep public endpoints resilient
             }
