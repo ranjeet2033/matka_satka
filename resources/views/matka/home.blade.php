@@ -426,33 +426,6 @@
             <span style="color:var(--gold-2);">|</span>
             <span><i class="fa-solid fa-circle-check" style="color:#4ade80;"></i> TRUSTED</span>
         </div>
-
-        <!-- Install App Box -->
-        <div class="gm-install-box">
-            <div style="font-weight:800;color:var(--gold-1);font-size:15.5px;letter-spacing:0.03em;">
-                <i class="fa-solid fa-circle" style="color:#22c55e;font-size:10px;vertical-align:middle;"></i> {{ ucwords(strtolower($siteSettings['site_name'] ?? 'Golden Mumbai Morning')) }} App
-            </div>
-            <p style="font-size:12px;color:var(--text-muted);margin-top:4px;" data-en="1-Tap Install on Phone Home Screen • Instant Fast Results" data-hi="फोन होम स्क्रीन पर 1-टैप में ऐप इनस्टॉल करें • तुरंत फास्ट रिजल्ट्स">
-                फोन होम स्क्रीन पर 1-टैप में ऐप इनस्टॉल करें • तुरंत फास्ट रिजल्ट्स
-            </p>
-            <div class="gm-install-pill">
-                <span><i class="fa-solid fa-mobile-screen-button"></i> Add to Home Screen</span>
-                <button type="button" class="btn-red" onclick="gmToast('Browser menu (⋮) से Add to Home Screen पर क्लिक करें!')">यहाँ दबाएं <i class="fa-solid fa-arrow-right"></i></button>
-            </div>
-            <div style="font-size:11.5px;color:var(--text-muted);">
-                <i class="fa-solid fa-bolt" style="color:#f8d866;"></i> सुपरफास्ट रिजल्ट &nbsp;•&nbsp; <i class="fa-solid fa-lock" style="color:#4ade80;"></i> 100% सेफ &nbsp;•&nbsp; <i class="fa-solid fa-star" style="color:#60a5fa;"></i> लाइफटाइम फ्री
-            </div>
-        </div>
-
-        <!-- Hero Action CTAs -->
-        <div style="margin-top:18px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <a href="{{ url('/play') }}" class="btn-gold" style="padding:11px 24px;font-size:14.5px;border-radius:10px;">
-                <i class="fa-solid fa-gamepad"></i> PLAY MATKA NOW <i class="fa-solid fa-arrow-right"></i>
-            </a>
-            <a href="{{ url('/membership') }}" class="btn-outline-gold" style="padding:11px 22px;font-size:14px;border-radius:10px;background:rgba(16,16,22,0.85);">
-                <i class="fa-solid fa-gem" style="color:#38bdf8;"></i> VIP ZONE &nbsp;<span style="font-weight:500;font-size:12.5px;" data-en="Daily Ank →" data-hi="रोज़ के अंक →">रोज़ के अंक →</span>
-            </a>
-        </div>
     </div>
 </section>
 
@@ -806,6 +779,34 @@
         </div>
     </div>
     @endif
+
+    <!-- Install App Box & Action CTAs (After Results) -->
+    <div style="text-align:center;margin:18px 0;">
+        <div class="gm-install-box" style="margin-top:0;">
+            <div style="font-weight:800;color:var(--gold-1);font-size:15.5px;letter-spacing:0.03em;">
+                <i class="fa-solid fa-circle" style="color:#22c55e;font-size:10px;vertical-align:middle;"></i> {{ ucwords(strtolower($siteSettings['site_name'] ?? 'Golden Mumbai Morning')) }} App
+            </div>
+            <p style="font-size:12px;color:var(--text-muted);margin-top:4px;" data-en="1-Tap Install on Phone Home Screen • Instant Fast Results" data-hi="फोन होम स्क्रीन पर 1-टैप में ऐप इनस्टॉल करें • तुरंत फास्ट रिजल्ट्स">
+                फोन होम स्क्रीन पर 1-टैप में ऐप इनस्टॉल करें • तुरंत फास्ट रिजल्ट्स
+            </p>
+            <div class="gm-install-pill">
+                <span><i class="fa-solid fa-mobile-screen-button"></i> Add to Home Screen</span>
+                <button type="button" class="btn-red" onclick="gmToast('Browser menu (⋮) से Add to Home Screen पर क्लिक करें!')">यहाँ दबाएं <i class="fa-solid fa-arrow-right"></i></button>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-muted);">
+                <i class="fa-solid fa-bolt" style="color:#f8d866;"></i> सुपरफास्ट रिजल्ट &nbsp;•&nbsp; <i class="fa-solid fa-lock" style="color:#4ade80;"></i> 100% सेफ &nbsp;•&nbsp; <i class="fa-solid fa-star" style="color:#60a5fa;"></i> लाइफटाइम फ्री
+            </div>
+        </div>
+
+        <div style="margin-top:16px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+            <a href="{{ url('/play') }}" class="btn-gold" style="padding:11px 24px;font-size:14.5px;border-radius:10px;">
+                <i class="fa-solid fa-gamepad"></i> PLAY MATKA NOW <i class="fa-solid fa-arrow-right"></i>
+            </a>
+            <a href="{{ url('/membership') }}" class="btn-outline-gold" style="padding:11px 22px;font-size:14px;border-radius:10px;background:rgba(16,16,22,0.85);">
+                <i class="fa-solid fa-gem" style="color:#38bdf8;"></i> VIP ZONE &nbsp;<span style="font-weight:500;font-size:12.5px;" data-en="Daily Ank →" data-hi="रोज़ के अंक →">रोज़ के अंक →</span>
+            </a>
+        </div>
+    </div>
 
     <!-- 10. Leak Prediction -->
     <div class="gm-card">
